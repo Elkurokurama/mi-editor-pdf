@@ -3,19 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mi Editor PDF</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
+<title>Mirai PDF</title>
+<link rel="icon" id="favicon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <style>
 :root{
   --fondo:#e9ecf2; --panel:#fff; --borde:#d8dde6; --txt:#1c2230; --sutil:#667085;
   --acento:#2563eb; --acento-s:#e0eaff; --peligro:#d92d20; --ok:#12805c;
+  --ui:1; /* tamaño de la interfaz (botones, menús, panel de firmas); no toca el PDF */
 }
+header,#props,aside#lado,dialog{zoom:var(--ui)}
+#aviso{font-size:calc(14px * var(--ui))}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{
   font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--txt); background:var(--fondo);
-  display:grid; grid-template-rows:auto auto 1fr; grid-template-columns:1fr 290px;
+  display:grid; grid-template-rows:auto auto 1fr; grid-template-columns:1fr calc(290px * var(--ui));
   grid-template-areas:"top top" "props props" "visor lado"; overflow:hidden;
 }
 button,select,input{font:inherit;color:inherit}
@@ -32,7 +35,10 @@ button.peligro{color:var(--peligro)}
 button.icono{padding:6px 9px}
 
 header{grid-area:top;display:flex;gap:6px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--borde);flex-wrap:wrap}
-.logo{font-weight:700;margin-right:6px;font-size:15px}
+.logo{font-weight:700;margin-right:6px;font-size:16px;display:inline-flex;align-items:center;gap:7px;color:#5a3f36;letter-spacing:.2px}
+.logo .gata{width:34px;height:34px;flex:none}
+.gata-grande{width:150px;height:150px;display:block;margin:0 auto 6px;filter:drop-shadow(0 4px 10px rgba(60,40,30,.18))}
+.nombre-app{font-size:28px;font-weight:800;color:#5a3f36;margin-bottom:10px;letter-spacing:.5px}
 .sep{width:1px;height:24px;background:var(--borde);margin:0 4px}
 .grupo{display:flex;gap:4px}
 #zNivel{min-width:46px;text-align:center;color:var(--sutil);font-variant-numeric:tabular-nums}
@@ -72,9 +78,13 @@ body.sello .capa,body.sello .tx,body.sello .obj{cursor:copy !important}
 .obj.imagen img{width:100%;height:100%;display:block;pointer-events:none}
 .obj.texto{white-space:pre;line-height:1.2;min-width:6px;min-height:1.2em;padding:0;margin:0;outline:none}
 .obj.texto.editando{cursor:text;user-select:text;outline:1.5px solid var(--acento);outline-offset:1px;background:rgba(255,255,255,.35)}
-.obj.sel{outline:1.5px dashed var(--acento);outline-offset:2px}
+.obj.sel{outline:1.5px dashed var(--acento);outline-offset:2px;z-index:6}
 .obj.texto:empty.sel::before{content:"(texto borrado)";color:#98a2b3;font-style:italic;font-size:12px}
 .asa{position:absolute;right:-7px;bottom:-7px;width:13px;height:13px;border-radius:50%;background:#fff;border:2px solid var(--acento);cursor:nwse-resize;display:none}
+.obj.tabla{z-index:2}
+.obj.tabla canvas{width:100%;height:100%;display:block;pointer-events:none}
+.obj.tabla .asa,.obj.imagen .asa{width:22px;height:22px;right:-12px;bottom:-12px;border-width:3px;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.obj.tabla .asa::after,.obj.imagen .asa::after{content:"⤡";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--acento);line-height:1}
 .obj.sel .asa{display:block}
 
 #vacio{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px}
@@ -116,8 +126,18 @@ dialog .botones{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;fl
 .tinta{width:24px;height:24px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--borde);padding:0}
 .tinta.activo{box-shadow:0 0 0 2px var(--acento)}
 
+#dlgPaginas{width:min(980px,94vw);max-height:90vh}
+.pg-barra{display:flex;gap:8px;flex-wrap:wrap}
+.pg-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-top:10px}
+.pg-card{border:1px solid var(--borde);border-radius:12px;padding:8px;background:#f8f9fc;display:flex;flex-direction:column;gap:6px}
+.pg-card.marcada{border-color:var(--peligro);box-shadow:0 0 0 2px #fcd2cf;background:#fff5f4}
+.pg-card label{display:flex;gap:6px;align-items:center;font-weight:600}
+.pg-mini{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);align-self:center;max-width:100%;min-height:60px}
+.pg-acc{display:flex;flex-direction:column;gap:4px}
+.pg-acc button{justify-content:center;font-size:13px;padding:5px 6px}
 #aviso{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#1c2230;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;z-index:100;max-width:90vw}
 #aviso.ver{opacity:1;transform:translateX(-50%)}
+#aviso[popover]{inset:auto;left:50%;bottom:22px;margin:0;border:0;overflow:visible}
 
 @media (max-width:820px){
   body{grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto;grid-template-areas:"top" "props" "visor" "lado"}
@@ -129,8 +149,80 @@ dialog .botones{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;fl
 </head>
 <body class="h-mover">
 
+<!-- Logo: Mirai, gata calicó (ilustración vectorial; también se usa como ícono de la pestaña) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="gata" viewBox="0 0 200 200">
+  <defs>
+   <radialGradient id="gCielo" cx="50%" cy="30%" r="75%"><stop offset="0" stop-color="#fdf6e3"/><stop offset=".55" stop-color="#cfe9ee"/><stop offset="1" stop-color="#9fd0da"/></radialGradient>
+   <linearGradient id="gManta" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f9aa0"/><stop offset="1" stop-color="#1c6f78"/></linearGradient>
+   <radialGradient id="gBlanco" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#ffffff"/><stop offset=".8" stop-color="#fbf5ee"/><stop offset="1" stop-color="#efe3d6"/></radialGradient>
+   <radialGradient id="gNaranja" cx="40%" cy="40%" r="70%"><stop offset="0" stop-color="#f3b26a"/><stop offset="1" stop-color="#d98a3d"/></radialGradient>
+   <radialGradient id="gNegro" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#4a4140"/><stop offset="1" stop-color="#1f1a1a"/></radialGradient>
+   <radialGradient id="gOjo" cx="50%" cy="65%" r="60%"><stop offset="0" stop-color="#e4e27a"/><stop offset=".6" stop-color="#b5bd4a"/><stop offset="1" stop-color="#7f8f2e"/></radialGradient>
+   <linearGradient id="gOreja" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7c4bd"/><stop offset="1" stop-color="#eaa29b"/></linearGradient>
+   <clipPath id="cCirculo"><circle cx="100" cy="100" r="96"/></clipPath>
+   <clipPath id="cCabeza"><path d="M40,120 C40,82 66,62 100,62 C134,62 160,82 160,120 C160,153 134,171 100,171 C66,171 40,153 40,120Z"/></clipPath>
+  </defs>
+  <g clip-path="url(#cCirculo)">
+   <circle cx="100" cy="100" r="96" fill="url(#gCielo)"/>
+   <!-- nubecitas -->
+   <g fill="#fff" opacity=".85"><ellipse cx="38" cy="46" rx="16" ry="7"/><ellipse cx="50" cy="41" rx="11" ry="8"/><ellipse cx="160" cy="34" rx="14" ry="6"/><ellipse cx="170" cy="30" rx="9" ry="6"/></g>
+   <!-- manta turquesa -->
+   <path d="M0,168 Q100,150 200,166 L200,200 L0,200Z" fill="url(#gManta)"/>
+   <g stroke="#17606a" stroke-width="1.2" opacity=".5" fill="none"><path d="M10,178 Q100,162 190,176"/><path d="M6,190 Q100,174 194,188"/></g>
+   <!-- cuerpo -->
+   <ellipse cx="100" cy="186" rx="56" ry="32" fill="url(#gBlanco)" stroke="#6a5249" stroke-width="2"/>
+   <!-- orejas -->
+   <path d="M47,104 L50,42 Q52,33 60,38 L94,66Z" fill="url(#gNegro)" stroke="#3a2e2b" stroke-width="2.4" stroke-linejoin="round"/>
+   <path d="M57,92 L59,52 L84,70Z" fill="url(#gOreja)"/>
+   <path d="M153,104 L150,42 Q148,33 140,38 L106,66Z" fill="#f6dcc6" stroke="#6a5249" stroke-width="2.4" stroke-linejoin="round"/>
+   <path d="M143,92 L141,52 L116,70Z" fill="url(#gOreja)"/>
+   <path d="M150,48 L146,64 M147,56 L141,66" stroke="#fff" stroke-width="1.2" opacity=".9"/>
+   <!-- cabeza -->
+   <path d="M40,120 C40,82 66,62 100,62 C134,62 160,82 160,120 C160,153 134,171 100,171 C66,171 40,153 40,120Z" fill="url(#gBlanco)"/>
+   <g clip-path="url(#cCabeza)">
+    <path d="M30,56 Q70,48 98,58 Q104,72 94,84 Q82,80 70,94 Q60,110 54,128 L30,132Z" fill="url(#gNaranja)"/>
+    <path d="M30,70 Q54,70 64,90 Q60,108 62,126 Q50,134 30,136Z" fill="url(#gNegro)"/>
+    <path d="M104,60 Q136,58 160,74 L160,92 Q140,84 126,86 Q112,80 106,74Z" fill="url(#gNaranja)"/>
+    <path d="M99,100 Q102,86 120,86 Q146,86 162,98 L162,134 Q152,140 142,131 Q130,137 117,128 Q103,120 99,100Z" fill="url(#gNegro)"/>
+    <path d="M148,116 Q160,118 164,126 L164,150 Q152,148 146,136Z" fill="url(#gNaranja)"/>
+    <!-- trazos de pelaje -->
+    <g stroke="#b8742f" stroke-width="1.3" stroke-linecap="round" opacity=".7"><path d="M80,66 L84,76"/><path d="M88,64 L90,73"/><path d="M118,64 L116,72"/><path d="M128,66 L125,74"/></g>
+   </g>
+   <path d="M40,120 C40,82 66,62 100,62 C134,62 160,82 160,120 C160,153 134,171 100,171 C66,171 40,153 40,120Z" fill="none" stroke="#6a5249" stroke-width="2.4"/>
+   <!-- ojos -->
+   <g>
+    <path d="M64,116 Q78,100 93,114 Q80,128 64,116Z" fill="url(#gOjo)" stroke="#2a2220" stroke-width="2.6" stroke-linejoin="round"/>
+    <ellipse cx="79" cy="115" rx="3.4" ry="8" fill="#1d1715"/>
+    <circle cx="75" cy="111" r="3.2" fill="#fff"/><circle cx="84" cy="119" r="1.4" fill="#fff"/>
+    <path d="M107,114 Q122,100 136,116 Q120,128 107,114Z" fill="url(#gOjo)" stroke="#120e0d" stroke-width="2.6" stroke-linejoin="round"/>
+    <ellipse cx="121" cy="115" rx="3.4" ry="8" fill="#1d1715"/>
+    <circle cx="117" cy="111" r="3.2" fill="#fff"/><circle cx="126" cy="119" r="1.4" fill="#fff"/>
+   </g>
+   <!-- mejillas -->
+   <ellipse cx="72" cy="138" rx="9" ry="5" fill="#f4a29b" opacity=".45"/>
+   <ellipse cx="128" cy="138" rx="9" ry="5" fill="#f4a29b" opacity=".35"/>
+   <!-- nariz y boca -->
+   <path d="M94,134 Q100,131 106,134 Q103,140 100,141 Q97,140 94,134Z" fill="#e58f8d" stroke="#8a5a55" stroke-width="1"/>
+   <path d="M100,141 L100,145 M100,145 Q95,150 90,146 M100,145 Q105,150 110,146" fill="none" stroke="#6b4a45" stroke-width="1.6" stroke-linecap="round"/>
+   <!-- bigotes -->
+   <g stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" opacity=".95"><path d="M66,138 L28,131"/><path d="M66,142 L30,146"/><path d="M134,138 L172,131"/><path d="M134,142 L170,146"/></g>
+   <g stroke="#8a7a72" stroke-width=".7" stroke-linecap="round" opacity=".5"><path d="M66,139 L28,132"/><path d="M66,143 L30,147"/><path d="M134,139 L172,132"/><path d="M134,143 L170,147"/></g>
+  </g>
+  <circle cx="100" cy="100" r="96" fill="none" stroke="#6a5249" stroke-width="3"/>
+ </symbol>
+</svg>
+<script>
+// El ícono de la pestaña es la misma gata del logo
+(() => {
+  const s = document.getElementById('gata');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">${s.innerHTML}</svg>`;
+  document.getElementById('favicon').href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+})();
+</script>
+
 <header>
-  <span class="logo">📄 Mi Editor PDF</span>
+  <span class="logo"><svg class="gata" viewBox="0 0 200 200"><use href="#gata"/></svg>Mirai PDF</span>
   <button id="btnAbrir" title="Abrir un PDF (Ctrl+O)">📂 Abrir</button>
   <button id="btnGuardar" class="primario" title="Guardar el PDF editado (Ctrl+S)" disabled>💾 Guardar PDF</button>
   <span class="sep"></span>
@@ -140,6 +232,9 @@ dialog .botones{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;fl
     <button data-h="texto" title="Clic donde quieras escribir texto nuevo (T)">➕ Agregar texto</button>
     <button data-h="tapar" title="Arrastra para tapar/borrar una zona (B)">🧽 Borrar zona</button>
   </div>
+  <button id="btnTabla" title="Insertar una tabla de Excel: copia las celdas y pulsa Ctrl+V, o elige un archivo">📊 Tabla Excel</button>
+  <button id="btnImagen" title="Insertar una o varias imágenes (también puedes arrastrarlas al PDF o pegarlas con Ctrl+V)">🖼️ Imagen</button>
+  <button id="btnAvanzado" title="Opciones avanzadas: borrar páginas, agregar páginas en blanco o de otro PDF">⚙️ Avanzado</button>
   <span class="sep"></span>
   <button id="btnDeshacer" class="icono" title="Deshacer (Ctrl+Z)" disabled>↶</button>
   <button id="btnRehacer" class="icono" title="Rehacer (Ctrl+Y)" disabled>↷</button>
@@ -148,6 +243,11 @@ dialog .botones{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;fl
   <span id="zNivel">100%</span>
   <button id="zMas" class="icono" title="Acercar">+</button>
   <button id="zAncho" class="icono" title="Ajustar al ancho">↔</button>
+  <span class="sep"></span>
+  <span class="grupo" title="Tamaño de la letra de los botones y menús (el PDF no cambia)">
+    <button id="uiMenos" class="icono" title="Letra de los menús más chica">A−</button>
+    <button id="uiMas" class="icono" title="Letra de los menús más grande" style="font-weight:700">A+</button>
+  </span>
   <span id="pagInfo"></span>
   <span id="docNombre"></span>
 </header>
@@ -157,6 +257,8 @@ dialog .botones{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;fl
 <main id="visor">
   <div id="vacio">
     <div class="caja-vacia">
+      <svg class="gata-grande" viewBox="0 0 200 200" role="img" aria-label="Mirai, la gata"><use href="#gata"/></svg>
+      <div class="nombre-app">Mirai PDF</div>
       <h1>Abre un PDF para empezar</h1>
       <p>Arrástralo aquí o usa el botón. Todo se procesa en tu computador: el archivo no se sube a ningún sitio.</p>
       <button class="primario" id="btnAbrir2">📂 Abrir PDF</button>
@@ -183,11 +285,13 @@ dialog .botones{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;fl
 </aside>
 
 <img id="fantasma" alt="">
-<div id="aviso"></div>
+<div id="aviso" popover="manual"></div>
 
 <input type="file" id="inPdf" accept="application/pdf,.pdf" hidden>
 <input type="file" id="inImg" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
 <input type="file" id="inCarpeta" webkitdirectory multiple hidden>
+<input type="file" id="inTabla" accept=".xlsx,.xlsm,.xls,.ods,.csv" hidden>
+<input type="file" id="inImagenes" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" multiple hidden>
 
 <dialog id="dlgFirma">
   <h2>✏️ Dibuja tu firma</h2>
@@ -208,6 +312,20 @@ dialog .botones{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;fl
     <button id="padUsar" class="primario">Guardar y usar</button>
   </div>
 </dialog>
+
+<dialog id="dlgPaginas">
+  <h2>⚙️ Opciones avanzadas · Páginas</h2>
+  <div class="pg-barra">
+    <button id="pgBorrarSel" class="peligro" disabled>🗑 Borrar las marcadas</button>
+    <button id="pgBlancaFin">📄 Página en blanco al final</button>
+    <button id="pgPdfFin">📑 Agregar otro PDF al final</button>
+    <button id="pgDeshacer" title="Deshacer el último cambio">↶ Deshacer</button>
+  </div>
+  <p class="nota">Usa los botones de cada página, o marca varias para borrarlas juntas. Todo se puede deshacer.</p>
+  <div id="pgLista" class="pg-lista"></div>
+  <div class="botones"><button id="pgCerrar" class="primario">Listo</button></div>
+</dialog>
+<input type="file" id="inOtroPdf" accept="application/pdf,.pdf" hidden>
 
 <dialog id="dlg">
   <h2 id="dlgTitulo"></h2>
@@ -253,7 +371,13 @@ medirBases();
 
 /* ---------- avisos y diálogos (sin alert/confirm) ---------- */
 let tAviso;
-function aviso(msg, ms = 2600) { const a = $('#aviso'); a.textContent = msg; a.classList.add('ver'); clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove('ver'), ms); }
+function aviso(msg, ms = 2600) {
+  const a = $('#aviso'); a.textContent = msg;
+  // en la capa superior: así se ve también encima de las ventanas abiertas
+  if (a.showPopover) { try { a.hidePopover(); } catch {} try { a.showPopover(); } catch {} }
+  a.classList.add('ver'); clearTimeout(tAviso);
+  tAviso = setTimeout(() => { a.classList.remove('ver'); setTimeout(() => { if (!a.classList.contains('ver')) try { a.hidePopover?.(); } catch {} }, 250); }, ms);
+}
 function preguntar(titulo, texto, botones) {
   return new Promise(res => {
     const d = $('#dlg'); $('#dlgTitulo').textContent = titulo; $('#dlgTexto').textContent = texto;
@@ -297,19 +421,21 @@ async function confirmarDescartar() {
   return (await preguntar('Hay cambios sin guardar', 'Si abres otro PDF se perderán los cambios del actual.', [['Cancelar', false], ['Descartar cambios', true, 'peligro']])) === true;
 }
 
-async function abrirBytes(buf, nombre) {
-  let pdf;
-  const bytes = new Uint8Array(buf);
+async function cargarPdf(bytes) {
   const CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/';
-  try { pdf = await pdfjsLib.getDocument({ data: bytes.slice(), standardFontDataUrl: CDN + 'standard_fonts/', cMapUrl: CDN + 'cmaps/', cMapPacked: true }).promise; }
+  try { return await pdfjsLib.getDocument({ data: bytes.slice(), standardFontDataUrl: CDN + 'standard_fonts/', cMapUrl: CDN + 'cmaps/', cMapPacked: true }).promise; }
   catch (e) {
-    if (e.name === 'PasswordException') return aviso('Este PDF tiene contraseña: no se puede abrir.', 4000);
-    console.error(e); return aviso('No se pudo leer el archivo. ¿Es un PDF válido?', 4000);
+    if (e.name === 'PasswordException') aviso('Este PDF tiene contraseña: no se puede abrir.', 4000);
+    else { console.error(e); aviso('No se pudo leer el archivo. ¿Es un PDF válido?', 4000); }
+    return null;
   }
-  if (S.pdf) S.pdf.destroy();
-  Object.assign(S, { bytes, nombre: nombre || 'documento.pdf', pdf, objs: [], sel: null, editando: null, hist: [], fut: [], sinGuardar: false });
-  $('#docNombre').textContent = S.nombre; $('#docNombre').title = S.nombre;
+}
+// arma las páginas en pantalla y vuelve a poner los objetos agregados
+async function montar(bytes, pdf, objs) {
+  if (S.pdf && S.pdf !== pdf) S.pdf.destroy();
+  S.bytes = bytes; S.pdf = pdf; S.sel = null; S.editando = null;
   $('#vacio').style.display = 'none'; $('#btnGuardar').disabled = false;
+  observador.disconnect();
   const cont = $('#paginas'); cont.innerHTML = ''; S.paginas = [];
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
@@ -320,10 +446,30 @@ async function abrirBytes(buf, nombre) {
     cont.append(p.el); S.paginas.push(p);
     prepararCapa(p); observador.observe(p.el);
   }
-  const ancho = Math.max(...S.paginas.map(p => p.vp1.width));
-  setEscala(Math.min(1.6, Math.max(0.5, ($('#visor').clientWidth - 60) / ancho)), false);
+  S.objs = objs.map(o => ({ ...o, cover: o.cover ? { ...o.cover } : undefined }));
+  S.objs.forEach(crearEl);
+}
+async function abrirBytes(buf, nombre) {
+  const bytes = new Uint8Array(buf), pdf = await cargarPdf(bytes);
+  if (!pdf) return;
+  Object.assign(S, { nombre: nombre || 'documento.pdf', hist: [], fut: [], sinGuardar: false });
+  $('#docNombre').textContent = S.nombre; $('#docNombre').title = S.nombre;
+  await montar(bytes, pdf, []);
+  const z = localStorage.getItem('zoomPDF');
+  setEscala(z && z !== 'ancho' ? +z : z === 'ancho' ? anchoAjustado() : Math.min(1.6, Math.max(0.5, anchoAjustado())), false);
   $('#visor').scrollTop = 0;
   actualizarBotones(); actualizarProps(); actualizarPagina();
+}
+// tras borrar/agregar páginas: mismo documento, mismas ediciones, mismo zoom
+async function recargarDoc(bytes, objs, irA) {
+  terminarEdicion();
+  const pdf = await cargarPdf(bytes); if (!pdf) return false;
+  const top = $('#visor').scrollTop;
+  await montar(bytes, pdf, objs);
+  setEscala(S.escala, false);
+  if (irA != null && S.paginas[irA]) S.paginas[irA].el.scrollIntoView({ block: 'start' }); else $('#visor').scrollTop = top;
+  actualizarPagina(); actualizarProps(); marcarCambio();
+  return true;
 }
 
 /* ---------- pintar páginas (solo las visibles) ---------- */
@@ -429,10 +575,27 @@ function setEscala(k, mantener = true) {
   $('#zNivel').textContent = Math.round(k * 100) + '%';
   if (mantener) v.scrollTop = rel * v.scrollHeight - v.clientHeight / 2;
 }
-$('#zMas').onclick = () => setEscala(S.escala * 1.2);
-$('#zMenos').onclick = () => setEscala(S.escala / 1.2);
-$('#zAncho').onclick = () => { if (S.paginas.length) setEscala(($('#visor').clientWidth - 60) / Math.max(...S.paginas.map(p => p.vp1.width))); };
-$('#visor').addEventListener('wheel', e => { if (e.ctrlKey && S.paginas.length) { e.preventDefault(); setEscala(S.escala * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); } }, { passive: false });
+// el zoom elegido se recuerda para los próximos PDF ('ancho' = ajustar al ancho)
+const anchoAjustado = () => ($('#visor').clientWidth - 60) / Math.max(...S.paginas.map(p => p.vp1.width));
+const zoomUsuario = k => { setEscala(k); localStorage.setItem('zoomPDF', String(S.escala)); };
+$('#zMas').onclick = () => zoomUsuario(S.escala * 1.2);
+$('#zMenos').onclick = () => zoomUsuario(S.escala / 1.2);
+$('#zAncho').onclick = () => { if (S.paginas.length) { setEscala(anchoAjustado()); localStorage.setItem('zoomPDF', 'ancho'); } };
+$('#visor').addEventListener('wheel', e => { if (e.ctrlKey && S.paginas.length) { e.preventDefault(); zoomUsuario(S.escala * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); } }, { passive: false });
+
+/* ---------- tamaño de la interfaz (no cambia el PDF) ---------- */
+const NIVELES_UI = [1, 1.15, 1.3, 1.5, 1.75, 2];
+function setUI(v, avisar) {
+  v = Math.min(2, Math.max(1, v));
+  document.documentElement.style.setProperty('--ui', v);
+  localStorage.setItem('tamUI', String(v));
+  $('#uiMenos').disabled = v <= 1; $('#uiMas').disabled = v >= 2;
+  if (avisar) aviso(`Letra de los menús: ${Math.round(v * 100)}%. El PDF no cambia.`);
+}
+const pasoUI = d => { const v = +(localStorage.getItem('tamUI') || 1), i = NIVELES_UI.findIndex(n => n >= v - 0.001); setUI(NIVELES_UI[Math.min(NIVELES_UI.length - 1, Math.max(0, (i < 0 ? 0 : i) + d))], true); };
+$('#uiMas').onclick = () => pasoUI(1);
+$('#uiMenos').onclick = () => pasoUI(-1);
+setUI(+(localStorage.getItem('tamUI') || 1));
 
 function actualizarPagina() {
   const v = $('#visor'), r = v.getBoundingClientRect(), cy = r.top + r.height / 2;
@@ -486,12 +649,16 @@ function prepararCapa(p) {
 /* ---------- historial ---------- */
 const foto = () => S.objs.map(({ el, elTapa, ...r }) => ({ ...r, cover: r.cover ? { ...r.cover } : undefined }));
 function pushHist(f = foto()) { S.hist.push(f); if (S.hist.length > 150) S.hist.shift(); S.fut = []; marcarCambio(); }
-function restaurar(f) {
+// una entrada del historial es la lista de objetos, o {doc:true, bytes, objs} si cambiaron las páginas
+async function restaurar(f) {
+  if (f.doc) { await recargarDoc(f.bytes, f.objs); if ($('#dlgPaginas').open) pintarMiniaturas(); return; }
   S.objs.forEach(quitarDom); S.objs = f.map(o => ({ ...o, cover: o.cover ? { ...o.cover } : undefined }));
   S.objs.forEach(crearEl); S.sel = null; S.editando = null; actualizarProps(); marcarCambio();
 }
-function deshacer() { terminarEdicion(); if (!S.hist.length) return; S.fut.push(foto()); restaurar(S.hist.pop()); }
-function rehacer() { terminarEdicion(); if (!S.fut.length) return; S.hist.push(foto()); restaurar(S.fut.pop()); }
+const estadoActual = como => como.doc ? { doc: true, bytes: S.bytes, objs: foto() } : foto();
+let ocupado = false;
+async function deshacer() { terminarEdicion(); if (!S.hist.length || ocupado) return; ocupado = true; const e = S.hist.pop(); S.fut.push(estadoActual(e)); await restaurar(e); ocupado = false; }
+async function rehacer() { terminarEdicion(); if (!S.fut.length || ocupado) return; ocupado = true; const e = S.fut.pop(); S.hist.push(estadoActual(e)); await restaurar(e); ocupado = false; }
 $('#btnDeshacer').onclick = deshacer; $('#btnRehacer').onclick = rehacer;
 function marcarCambio() { S.sinGuardar = S.objs.length > 0 || S.hist.length > 0; actualizarBotones(); }
 function actualizarBotones() { $('#btnDeshacer').disabled = !S.hist.length; $('#btnRehacer').disabled = !S.fut.length; }
@@ -503,6 +670,7 @@ function crearEl(o) {
   if (o.cover) { o.elTapa = el('div', 'tapa'); p.capa.append(o.elTapa); }
   const e = el('div', 'obj ' + o.tipo); o.el = e;
   if (o.tipo === 'imagen') { const im = new Image(); im.src = o.url; im.draggable = false; e.append(im); }
+  if (o.tipo === 'tabla') { e.append(el('canvas')); e.title = 'Arrastra para mover · círculo azul para cambiar el tamaño'; }
   if (o.tipo === 'texto') { e.textContent = o.text; e.spellcheck = false; }
   else if (o.tipo === 'check') { e.textContent = o.valor ? '✕' : ''; e.title = 'Clic para marcar/desmarcar'; }
   else e.append(el('div', 'asa'));
@@ -526,6 +694,7 @@ function pintarObj(o) {
   } else {
     e.style.width = o.w * k + 'px'; e.style.height = o.h * k + 'px';
     if (o.tipo === 'tapar') e.style.background = o.color;
+    if (o.tipo === 'tabla') pintarTablaCanvas(o);
   }
   if (o.cover && o.elTapa) {
     const c = o.cover;
@@ -559,12 +728,17 @@ function pointerObj(o, e) {
     if (!movido && Math.hypot(dx, dy) * S.escala < 3) return;
     if (!movido) { movido = true; pushHist(f0); o.nuevo = false; }
     if (redim) {
-      if (o.tipo === 'imagen' && !ev.shiftKey) { o.w = Math.max(12, ini.w + dx); o.h = o.w * ini.h / ini.w; }
+      if ((o.tipo === 'imagen' && !ev.shiftKey) || o.tipo === 'tabla') {
+        // proporcional: cuánto se avanzó a lo largo de la diagonal de la caja (suave en cualquier forma de tabla)
+        const f = 1 + (dx * ini.w + dy * ini.h) / (ini.w * ini.w + ini.h * ini.h);
+        const pg = S.paginas[o.page].vp1, maxF = Math.min((pg.width - o.x) / ini.w, (pg.height - o.y) / ini.h);
+        o.w = Math.max(20, ini.w * Math.min(f, Math.max(1, maxF))); o.h = o.w * ini.h / ini.w;
+      }
       else { o.w = Math.max(4, ini.w + dx); o.h = Math.max(4, ini.h + dy); }
     } else { o.x = ini.x + dx; o.y = ini.y + dy; }
     pintarObj(o);
   };
-  const fin = () => { tgt.removeEventListener('pointermove', mov); tgt.removeEventListener('pointerup', fin); tgt.removeEventListener('pointercancel', fin); };
+  const fin = () => { tgt.removeEventListener('pointermove', mov); tgt.removeEventListener('pointerup', fin); tgt.removeEventListener('pointercancel', fin); if (movido && redim) actualizarProps(); };
   tgt.addEventListener('pointermove', mov); tgt.addEventListener('pointerup', fin); tgt.addEventListener('pointercancel', fin);
 }
 
@@ -779,11 +953,33 @@ function actualizarProps() {
     const col = el('input'); col.type = 'color'; col.value = o.color; cambiar(c => { o.color = c.value; S.ultimo.tapar = c.value; })(col);
     bar.append(el('span', 'ayuda', 'Zona borrada'), etiqueta('Color', col), boton('🗑 Quitar', 'Quitar (Supr)', borrarSel, 'peligro'));
   } else if (o.tipo === 'imagen') {
-    bar.append(el('span', 'ayuda', 'Firma / imagen — arrastra para mover, el círculo azul cambia el tamaño.'),
+    const pa = S.paginas[o.page];
+    bar.append(el('span', 'ayuda', '🖼️ Imagen — arrastra para mover · círculo azul para el tamaño (con Shift la deformas)'),
+      boton('↔ Ancho de la página', 'Que ocupe el ancho de la página, con márgenes', () => {
+        pushHist(); const m = pa.vp1.width * 0.06, r = o.h / o.w;
+        o.w = pa.vp1.width - 2 * m; o.h = o.w * r;
+        if (o.h > pa.vp1.height - 2 * m) { o.h = pa.vp1.height - 2 * m; o.w = o.h / r; }
+        o.x = (pa.vp1.width - o.w) / 2; o.y = Math.min(Math.max(m, o.y), pa.vp1.height - o.h - m); pintarObj(o);
+      }),
       boton('📑 Copiar en todas las páginas', 'Pone la misma firma en el mismo lugar de cada página', () => {
         pushHist();
         S.paginas.forEach(p => { if (p.idx !== o.page) agregarObj({ ...o, el: null, elTapa: null, page: p.idx }); });
         aviso(`Copiada en ${S.paginas.length - 1} páginas más.`);
+      }),
+      boton('🗑 Quitar', 'Quitar (Supr)', borrarSel, 'peligro'));
+  } else if (o.tipo === 'tabla') {
+    const L = o.lay, escalar = s => { o.w = L.natW * s; o.h = L.natH * s; };
+    const sz = el('input'); sz.type = 'number'; sz.min = 3; sz.max = 40; sz.step = 0.5; sz.value = +(L.fs * o.w / L.natW).toFixed(1);
+    cambiar(c => { const v = parseFloat(c.value); if (v >= 2) escalar(v / L.fs); })(sz);
+    const bo = el('input'); bo.type = 'checkbox'; bo.checked = o.bordes !== false;
+    cambiar(c => o.bordes = c.checked)(bo);
+    const pa = S.paginas[o.page];
+    bar.append(el('span', 'ayuda', '📊 Tabla — círculo azul para agrandar/achicar'), etiqueta('Letra', sz), etiqueta(bo, ' Bordes'),
+      boton('↔ Ancho de la página', 'Ensancha las columnas hasta el ancho de la página (la letra no cambia)', () => {
+        pushHist();
+        const m = pa.vp1.width * 0.06, T = pa.vp1.width - 2 * m, s = o.w / L.natW, k = (T / s) / L.natW;
+        o.lay = { ...L, anchos: L.anchos.map(a => a * k), natW: L.natW * k }; // objeto nuevo: deshacer sigue funcionando
+        o.w = T; o.x = m; pintarObj(o); actualizarProps();
       }),
       boton('🗑 Quitar', 'Quitar (Supr)', borrarSel, 'peligro'));
   }
@@ -822,7 +1018,13 @@ window.addEventListener('drop', async e => {
   const f = [...(e.dataTransfer.files || [])][0]; if (!f) return;
   e.preventDefault();
   if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) { if (await confirmarDescartar()) { S.archivo = null; abrirBytes(await f.arrayBuffer(), f.name); } }
-  else if (f.type.startsWith('image/')) agregarFirmaLocal(f);
+  else if (/\.(xlsx|xlsm|xls|ods|csv)$/i.test(f.name)) importarArchivoTabla(f);
+  else if (f.type.startsWith('image/')) {
+    const imgs = [...e.dataTransfer.files].filter(x => x.type.startsWith('image/'));
+    if (e.target.closest?.('#lado') || !S.pdf) { for (const x of imgs) await agregarFirmaLocal(x, imgs.length > 1); if (imgs.length > 1) pintarFirmas(); return; }
+    const pagEl = e.target.closest?.('.pagina'), p = pagEl && S.paginas[+pagEl.dataset.i];
+    insertarArchivosImagen(imgs, p ? { p, ...punto(p, e) } : null); // soltada sobre la página: va justo ahí
+  }
 });
 window.addEventListener('beforeunload', e => { if (S.sinGuardar) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -831,18 +1033,19 @@ window.addEventListener('beforeunload', e => { if (S.sinGuardar) { e.preventDefa
    ========================================================== */
 const aRgb = h => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 const SUSTITUTOS = { '−': '-', '‐': '-', '‑': '-', ' ': ' ', ' ': ' ', ' ': ' ' };
+// deja solo caracteres que la fuente estándar del PDF puede escribir
+const juegosFuente = new WeakMap();
+function limpiarCon(f, t) {
+  let set = juegosFuente.get(f); if (!set) { set = new Set(f.getCharacterSet()); juegosFuente.set(f, set); }
+  return [...String(t).replace(/\t/g, '    ').replace(/[\r\n]+/g, ' ')].map(ch => set.has(ch.codePointAt(0)) ? ch : (SUSTITUTOS[ch] ?? (set.has(ch.normalize('NFD')[0].codePointAt(0)) ? ch.normalize('NFD')[0] : '?'))).join('');
+}
 
 async function generarPDF() {
   terminarEdicion();
   const doc = await PDFDocument.load(S.bytes, { ignoreEncryption: true });
   const pages = doc.getPages(), fuentes = {}, imgs = new Map();
   const fuente = async o => { const n = FUENTES[o.fuente].std[(o.b ? 2 : 0) + (o.i ? 1 : 0)]; return fuentes[n] ||= await doc.embedFont(StandardFonts[n]); };
-  const juegos = new Map();
-  const limpiar = (t, f) => {
-    if (!juegos.has(f)) juegos.set(f, new Set(f.getCharacterSet()));
-    const set = juegos.get(f);
-    return [...t.replace(/\t/g, '    ')].map(ch => set.has(ch.codePointAt(0)) ? ch : (SUSTITUTOS[ch] ?? (set.has(ch.normalize('NFD')[0].codePointAt(0)) ? ch.normalize('NFD')[0] : '?'))).join('');
-  };
+  const limpiar = (t, f) => limpiarCon(f, t);
   // ancla = esquina inferior izquierda (en pantalla) convertida a coordenadas PDF; la rotación de la página se compensa
   const ancla = (p, x, y) => { const [X, Y] = p.vp1.convertToPdfPoint(x, y); return { x: X, y: Y, rotate: degrees(p.rot) }; };
   const rect = (pg, p, r, color) => pg.drawRectangle({ ...ancla(p, r.x, r.y + r.h), width: r.w, height: r.h, color: aRgb(color) });
@@ -895,6 +1098,21 @@ async function generarPDF() {
     let im = imgs.get(o.url);
     if (!im) { im = /^data:image\/jpe?g/i.test(o.url) ? await doc.embedJpg(o.url) : await doc.embedPng(await aPng(o.url)); imgs.set(o.url, im); }
     pg.drawImage(im, { ...ancla(p, o.x, o.y + o.h), width: o.w, height: o.h });
+  }
+  // tablas: texto y líneas de verdad (nítidas y seleccionables), escaladas al tamaño elegido
+  for (const o of orden.filter(o => o.tipo === 'tabla')) {
+    const p = S.paginas[o.page], pg = pages[o.page], s = o.w / o.lay.natW;
+    const fN = await fuente({ fuente: 'Helvetica' }), fB = await fuente({ fuente: 'Helvetica', b: true });
+    const P = (x, y) => [o.x + x * s, o.y + y * s];
+    recorrerTabla(o, {
+      rect: (x, y, w, h, col) => { const [X, Y] = P(x, y); rect(pg, p, { x: X, y: Y, w: w * s, h: h * s }, col); },
+      linea: (x1, y1, x2, y2) => {
+        const A = p.vp1.convertToPdfPoint(...P(x1, y1)), B = p.vp1.convertToPdfPoint(...P(x2, y2));
+        pg.drawLine({ start: { x: A[0], y: A[1] }, end: { x: B[0], y: B[1] }, thickness: 0.6 * s, color: rgb(0.33, 0.33, 0.33) });
+      },
+      ancho: (t, b) => (b ? fB : fN).widthOfTextAtSize(limpiarCon(b ? fB : fN, t), o.lay.fs),
+      texto: (t, x, y, b, col) => { const f = b ? fB : fN; pg.drawText(limpiarCon(f, t), { ...ancla(p, ...P(x, y)), size: o.lay.fs * s, font: f, color: aRgb(col) }); },
+    });
   }
   for (const o of orden.filter(o => o.tipo === 'texto' && o.text)) {
     const p = S.paginas[o.page], pg = pages[o.page], f = await fuente(o);
@@ -1140,7 +1358,10 @@ $('#padCancelar').onclick = () => $('#dlgFirma').close();
     c.beginPath(); c.moveTo(med.x, med.y); c.quadraticCurveTo(ult.x, ult.y, m.x, m.y); c.stroke();
     ult = q; med = m; trazos = true;
   });
-  const fin = () => { ult = med = null; };
+  const fin = () => { // completa el último tramo hasta donde se soltó
+    if (ult && med && trazos) { const c = pad.getContext('2d'); c.beginPath(); c.moveTo(med.x, med.y); c.lineTo(ult.x, ult.y); c.stroke(); }
+    ult = med = null;
+  };
   pad.addEventListener('pointerup', fin); pad.addEventListener('pointercancel', fin);
 }
 $('#padUsar').onclick = async () => {
@@ -1165,6 +1386,436 @@ $('#padUsar').onclick = async () => {
   if (!f) { f = { id: 'l:' + Date.now(), nombre, url, origen: 'local' }; S.firmasLocales.push(f); await guardarLocales(); }
   pintarFirmas(); entrarSello(f);
 };
+
+/* ==========================================================
+   TABLAS DE EXCEL (pegar con Ctrl+V o desde archivo)
+   ========================================================== */
+// fuentes de pdf-lib solo para medir: así lo que se ve y lo que se guarda tienen las mismas columnas
+const MEDIR = (async () => { const d = await PDFDocument.create(); return { n: await d.embedFont(StandardFonts.Helvetica), b: await d.embedFont(StandardFonts.HelveticaBold) }; })();
+const sumar = a => a.reduce((x, y) => x + y, 0);
+
+async function maquetar(filas, fs = 9) {
+  const M = await MEDIR, pad = 3;
+  const nc = Math.max(1, ...filas.map(f => sumar(f.map(c => c.cs || 1))));
+  const anchos = Array(nc).fill(14);
+  const medir = c => { const f = c.b ? M.b : M.n; return f.widthOfTextAtSize(limpiarCon(f, c.t), fs) + pad * 2 + 2; };
+  filas.forEach(f => { let col = 0; f.forEach(c => { if ((c.cs || 1) === 1 && c.t) anchos[col] = Math.max(anchos[col], medir(c)); col += c.cs || 1; }); });
+  filas.forEach(f => { let col = 0; f.forEach(c => { // celdas combinadas: reparten lo que les falte
+    const cs = c.cs || 1;
+    if (cs > 1 && c.t) { const tot = sumar(anchos.slice(col, col + cs)), nec = medir(c); if (nec > tot) for (let i = col; i < col + cs; i++) anchos[i] += (nec - tot) / cs; }
+    col += cs;
+  }); });
+  const altoFila = fs * 1.25 + pad * 2;
+  return { anchos, altoFila, fs, pad, natW: sumar(anchos), natH: altoFila * filas.length };
+}
+
+// recorre la tabla en unidades «naturales»; R dibuja (en pantalla o en el PDF)
+const ES_NUMERO = /^[-+(]?[$€]?\s?[\d.,]+\s?%?\)?$/;
+function recorrerTabla(o, R) {
+  const L = o.lay; let y = 0;
+  const cortes = [];
+  R.rect(0, 0, L.natW, L.natH, '#ffffff'); // fondo blanco, como las celdas de Excel
+  for (const f of o.filas) {
+    let x = 0, col = 0; const xs = [0];
+    for (const c of f) {
+      const cs = c.cs || 1, w = sumar(L.anchos.slice(col, col + cs));
+      if (c.bg) R.rect(x, y, w, L.altoFila, c.bg);
+      if (c.t) {
+        const tw = R.ancho(c.t, c.b), al = c.al || (ES_NUMERO.test(c.t) ? 'r' : 'l');
+        const tx = al === 'r' ? x + w - L.pad - tw : al === 'c' ? x + (w - tw) / 2 : x + L.pad;
+        R.texto(c.t, tx, y + L.pad + L.fs * 0.88, c.b, c.c || '#000000');
+      }
+      x += w; col += cs; xs.push(x);
+    }
+    cortes.push({ y, xs }); y += L.altoFila;
+  }
+  if (o.bordes === false) return;
+  for (const { y, xs } of cortes) {
+    R.linea(0, y, L.natW, y);
+    for (const x of xs) R.linea(x, y, x, y + L.altoFila);
+    if (xs[xs.length - 1] < L.natW - 0.5) R.linea(L.natW, y, L.natW, y + L.altoFila);
+  }
+  R.linea(0, L.natH, L.natW, L.natH);
+}
+
+function pintarTablaCanvas(o) {
+  const cv = o.el?.querySelector('canvas'); if (!cv || !o.lay) return;
+  const k = S.escala, dpr = Math.min(window.devicePixelRatio || 1, 2.5), s = o.w / o.lay.natW;
+  const W = Math.max(1, Math.round(o.w * k * dpr)), H = Math.max(1, Math.round(o.h * k * dpr));
+  if (cv.width !== W) cv.width = W; if (cv.height !== H) cv.height = H;
+  const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+  const f = s * k * dpr; c.scale(f, f);
+  const fuenteCss = b => `${b ? 'bold ' : ''}${o.lay.fs}px Helvetica, Arial, sans-serif`;
+  recorrerTabla(o, {
+    rect: (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); },
+    linea: (x1, y1, x2, y2) => { c.strokeStyle = '#555'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); },
+    ancho: (t, b) => { c.font = fuenteCss(b); return c.measureText(t).width; },
+    texto: (t, x, y, b, col) => { c.font = fuenteCss(b); c.fillStyle = col; c.fillText(t, x, y); },
+  });
+}
+
+/* ----- lectura de lo copiado ----- */
+function aHex(css) {
+  const m = /rgba?\(([^)]+)\)/.exec(css || ''); if (!m) return null;
+  const [r, g, b, a = 1] = m[1].split(',').map(parseFloat);
+  if (a === 0) return null;
+  return '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+}
+async function tablaDesdeHTML(html) {
+  // se lee en un marco aislado (sin scripts) para respetar los estilos de Excel sin que afecten a la app
+  const ifr = el('iframe'); ifr.setAttribute('sandbox', 'allow-same-origin');
+  ifr.style.cssText = 'position:fixed;left:-10000px;top:0;width:3000px;height:2000px;visibility:hidden';
+  document.body.append(ifr);
+  try {
+    const d = ifr.contentDocument; d.open(); d.write(html); d.close();
+    const t = d.querySelector('table'); if (!t) return null;
+    const vista = ifr.contentWindow, filas = [];
+    for (const tr of t.rows) {
+      if (vista.getComputedStyle(tr).display === 'none') continue;
+      const fila = [];
+      for (const td of tr.cells) {
+        const cs = vista.getComputedStyle(td);
+        if (cs.display === 'none') continue;
+        const al = /center/.test(cs.textAlign) ? 'c' : /right|end/.test(cs.textAlign) ? 'r' : null;
+        let bg = aHex(cs.backgroundColor); if (bg === '#ffffff') bg = null;
+        let col = aHex(cs.color); if (col === '#000000') col = null;
+        fila.push({ t: (td.innerText || td.textContent || '').replace(/ /g, ' ').replace(/\s*\n\s*/g, ' ').trim(), b: +cs.fontWeight >= 600 || cs.fontWeight === 'bold', bg, c: col, al, cs: td.colSpan || 1 });
+      }
+      filas.push(fila);
+    }
+    return filas;
+  } catch (e) { console.warn('No se pudo leer el HTML de la tabla', e); return null; }
+  finally { ifr.remove(); }
+}
+function tablaDesdeTexto(txt) {
+  // texto separado por tabulaciones (lo que Excel pone también como texto plano); respeta celdas entre comillas
+  const filas = []; let fila = [], celda = '', comillas = false;
+  const s = txt.replace(/\r\n?/g, '\n');
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (comillas) { if (ch === '"' && s[i + 1] === '"') { celda += '"'; i++; } else if (ch === '"') comillas = false; else celda += ch; continue; }
+    if (ch === '"' && celda === '') comillas = true;
+    else if (ch === '\t') { fila.push(celda); celda = ''; }
+    else if (ch === '\n') { fila.push(celda); filas.push(fila); fila = []; celda = ''; }
+    else celda += ch;
+  }
+  if (celda !== '' || fila.length) { fila.push(celda); filas.push(fila); }
+  return filas.map(f => f.map(t => ({ t: t.replace(/\s*\n\s*/g, ' ').trim() })));
+}
+function normalizarTabla(filas, destacarEncabezado) {
+  if (!filas) return null;
+  filas = filas.filter(f => f.some(c => c.t)); // sin filas vacías
+  if (!filas.length) return null;
+  // quita columnas vacías al final
+  const nc = Math.max(...filas.map(f => sumar(f.map(c => c.cs || 1))));
+  let ultima = -1;
+  filas.forEach(f => { let col = 0; f.forEach(c => { if (c.t || c.bg) ultima = Math.max(ultima, col + (c.cs || 1) - 1); col += c.cs || 1; }); });
+  filas = filas.map(f => { let col = 0; return f.filter(c => { const ok = col <= ultima; col += c.cs || 1; return ok; }); });
+  // completa filas cortas
+  const total = ultima + 1;
+  filas.forEach(f => { let n = sumar(f.map(c => c.cs || 1)); while (n < total) { f.push({ t: '' }); n++; } });
+  if (destacarEncabezado && filas.length > 1) filas[0].forEach(c => { c.b = true; c.bg = c.bg || '#e8edf5'; });
+  if (filas.length > 400) { aviso('La tabla es muy larga: se insertan las primeras 400 filas.', 4000); filas = filas.slice(0, 400); }
+  return filas;
+}
+
+function centroVisible() {
+  const p = S.paginas[S.paginaActual || 0], r = p.el.getBoundingClientRect(), v = $('#visor').getBoundingClientRect();
+  const cx = (Math.max(r.left, v.left) + Math.min(r.right, v.right)) / 2, cy = (Math.max(r.top, v.top) + Math.min(r.bottom, v.bottom)) / 2;
+  return { p, x: (cx - r.left) / S.escala, y: (cy - r.top) / S.escala };
+}
+async function insertarTabla(filas, origen) {
+  if (!S.pdf) { aviso('Primero abre un PDF.'); return; }
+  if (!filas?.length) { aviso('No encontré una tabla en lo copiado.'); return; }
+  const lay = await maquetar(filas);
+  const { p, x, y } = centroVisible();
+  const maxW = p.vp1.width * 0.88, s = Math.min(1, maxW / lay.natW);
+  const w = lay.natW * s, h = lay.natH * s;
+  const pos = { x: Math.min(Math.max(p.vp1.width * 0.06, x - w / 2), p.vp1.width - w), y: Math.max(8, Math.min(y - h / 2, p.vp1.height - h)) };
+  // si ya hay algo agregado ahí (otra tabla, una firma…), se pone debajo
+  for (let n = 0; n < 20; n++) {
+    const tope = S.objs.find(q => q.page === p.idx && q.tipo !== 'texto' && pos.x < q.x + q.w && q.x < pos.x + w && pos.y < q.y + q.h && q.y < pos.y + h);
+    if (!tope || tope.y + tope.h + 10 + h > p.vp1.height) break;
+    pos.y = tope.y + tope.h + 10;
+  }
+  terminarEdicion(); pushHist();
+  const o = agregarObj({ tipo: 'tabla', page: p.idx, filas, lay, bordes: true, w, h, ...pos });
+  setHerramienta('mover'); seleccionar(o);
+  aviso(`📊 Tabla ${origen ? 'de «' + origen + '» ' : ''}insertada (${filas.length} filas). Arrástrala para moverla y usa el círculo azul para cambiar su tamaño.`, 4500);
+}
+// fotos enormes (celular, cámara) se achican a un tamaño de sobra para imprimir: el PDF no queda pesado
+async function prepararImagen(file) {
+  const url = await leerURL(file), im = await cargarImg(url);
+  const MAX = 2400, grande = Math.max(im.naturalWidth, im.naturalHeight) > MAX || file.size > 1.5e6;
+  const compatible = /^image\/(png|jpe?g)$/i.test(file.type);
+  if (!grande && compatible) return url;
+  const f = Math.min(1, MAX / Math.max(im.naturalWidth, im.naturalHeight));
+  const c = el('canvas'); c.width = Math.round(im.naturalWidth * f); c.height = Math.round(im.naturalHeight * f);
+  const ctx = c.getContext('2d'); ctx.drawImage(im, 0, 0, c.width, c.height);
+  // las fotos van en JPEG; lo que puede tener transparencia (PNG, GIF, WebP) queda en PNG
+  return /jpe?g|bmp/i.test(file.type) ? c.toDataURL('image/jpeg', 0.9) : c.toDataURL('image/png');
+}
+async function insertarImagenSuelta(url, donde, nombre) {
+  if (!S.pdf) return null;
+  const im = await cargarImg(url), { p, x, y } = donde || centroVisible();
+  let w = Math.min(im.naturalWidth * 0.75, p.vp1.width * 0.5), h = w * im.naturalHeight / im.naturalWidth;
+  if (h > p.vp1.height * 0.6) { h = p.vp1.height * 0.6; w = h * im.naturalWidth / im.naturalHeight; }
+  const pos = { x: Math.min(Math.max(0, x - w / 2), p.vp1.width - w), y: Math.min(Math.max(0, y - h / 2), p.vp1.height - h) };
+  if (!donde) for (let n = 0; n < 20; n++) { // no encima de otra imagen o tabla
+    const tope = S.objs.find(q => q.page === p.idx && (q.tipo === 'imagen' || q.tipo === 'tabla') && pos.x < q.x + q.w && q.x < pos.x + w && pos.y < q.y + q.h && q.y < pos.y + h);
+    if (!tope) break;
+    if (tope.y + tope.h + 10 + h <= p.vp1.height) { pos.y = tope.y + tope.h + 10; continue; }
+    // no cabe debajo: en escalera, para que se vean las dos y se puedan tomar
+    pos.x = Math.min(tope.x + 28, p.vp1.width - w); pos.y = Math.min(tope.y + 28, p.vp1.height - h);
+    break;
+  }
+  terminarEdicion(); pushHist();
+  const o = agregarObj({ tipo: 'imagen', page: p.idx, w, h, url, ...pos });
+  setHerramienta('mover'); seleccionar(o);
+  aviso(`🖼️ ${nombre ? '«' + nombre + '» insertada' : 'Imagen insertada'}. Arrástrala para moverla y usa el círculo azul para cambiar su tamaño.`, 4000);
+  return o;
+}
+async function insertarArchivosImagen(files, donde) {
+  if (!S.pdf) { aviso('Primero abre un PDF.'); return; }
+  for (const f of files) {
+    try { await insertarImagenSuelta(await prepararImagen(f), donde, f.name); }
+    catch (e) { console.warn(e); aviso(`No se pudo abrir «${f.name}». Usa imágenes JPG o PNG.`, 4500); }
+    donde = null; // si se sueltan varias, las siguientes se ordenan solas
+  }
+}
+$('#btnImagen').onclick = () => { if (!S.pdf) { aviso('Primero abre un PDF.'); return; } $('#inImagenes').click(); };
+$('#inImagenes').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) insertarArchivosImagen(fs); };
+
+/* ----- pegar (Ctrl+V) ----- */
+document.addEventListener('paste', async e => {
+  if (!S.pdf || document.querySelector('dialog[open]')) return;
+  if (S.editando || e.target?.closest?.('input,textarea,[contenteditable="true"],[contenteditable="plaintext-only"]')) return; // pegando dentro de un texto
+  const dt = e.clipboardData; if (!dt) return;
+  const html = dt.getData('text/html'), txt = dt.getData('text/plain');
+  if (html && /<table/i.test(html)) { e.preventDefault(); return insertarTabla(normalizarTabla(await tablaDesdeHTML(html) || tablaDesdeTexto(txt))); }
+  if (txt && /\t/.test(txt)) { e.preventDefault(); return insertarTabla(normalizarTabla(tablaDesdeTexto(txt), true)); }
+  const img = [...dt.items].find(i => i.type.startsWith('image/'));
+  if (img) { e.preventDefault(); return insertarArchivosImagen([img.getAsFile()]); }
+  if (txt && txt.trim()) { // texto suelto: se pega como texto nuevo
+    e.preventDefault();
+    const { p, x, y } = centroVisible(), u = S.ultimo;
+    terminarEdicion(); pushHist();
+    const o = agregarObj({ tipo: 'texto', page: p.idx, x: x - 60, y, size: u.size, fuente: u.fuente, b: u.b, i: u.i, color: u.color, text: txt.replace(/\r/g, '').trim() });
+    seleccionar(o);
+  }
+});
+
+/* ----- desde archivo (.xlsx, .xls, .ods, .csv) ----- */
+let xlsxP;
+const cargarXLSX = () => xlsxP ||= new Promise((res, rej) => {
+  const s = el('script'); s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+  s.onload = () => res(window.XLSX); s.onerror = () => { xlsxP = null; rej(new Error('No se pudo cargar el lector de Excel (¿sin internet?)')); };
+  document.head.append(s);
+});
+async function importarArchivoTabla(file) {
+  if (!S.pdf) { aviso('Primero abre un PDF.'); return; }
+  aviso('Leyendo «' + file.name + '»…', 8000);
+  try {
+    const XLSX = await cargarXLSX();
+    const wb = XLSX.read(await file.arrayBuffer(), { cellDates: false });
+    let hoja = wb.SheetNames[0];
+    if (wb.SheetNames.length > 1) {
+      hoja = await preguntar('¿Qué hoja quieres insertar?', `«${file.name}» tiene ${wb.SheetNames.length} hojas.`,
+        [...wb.SheetNames.slice(0, 8).map((n, i) => [n, n, i === 0 ? 'primario' : '']), ['Cancelar', null]]);
+      if (!hoja) return;
+    }
+    const ws = wb.Sheets[hoja];
+    const filasTxt = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', blankrows: true });
+    let filas = filasTxt.map(f => f.map(v => ({ t: String(v ?? '').trim() })));
+    // celdas combinadas en una misma fila
+    const r0 = ws['!ref'] ? XLSX.utils.decode_range(ws['!ref']).s : { r: 0, c: 0 };
+    for (const m of ws['!merges'] || []) {
+      if (m.s.r !== m.e.r) continue;
+      const f = filas[m.s.r - r0.r]; if (!f) continue;
+      const i = m.s.c - r0.c; if (!f[i]) continue;
+      f[i].cs = m.e.c - m.s.c + 1;
+      for (let j = i + 1; j <= m.e.c - r0.c; j++) if (f[j]) f[j].quitar = true;
+    }
+    filas = filas.map(f => f.filter(c => !c.quitar));
+    insertarTabla(normalizarTabla(filas, true), file.name);
+  } catch (e) { console.error(e); aviso('No se pudo leer el archivo: ' + (e.message || e), 5000); }
+}
+$('#inTabla').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importarArchivoTabla(f); };
+
+$('#btnTabla').onclick = async () => {
+  if (!S.pdf) { aviso('Primero abre un PDF.'); return; }
+  const r = await preguntar('📊 Insertar una tabla de Excel',
+    'Forma más rápida: en Excel selecciona las celdas, cópialas (Ctrl+C), vuelve aquí y pulsa Ctrl+V. También puedes elegir el archivo de Excel.',
+    [['📁 Elegir archivo de Excel', 'archivo', 'primario'], ['📋 Pegar lo copiado', 'pegar'], ['Cancelar', null]]);
+  if (r === 'archivo') $('#inTabla').click();
+  if (r === 'pegar') {
+    try {
+      for (const it of await navigator.clipboard.read()) {
+        if (it.types.includes('text/html')) { const h = await (await it.getType('text/html')).text(); if (/<table/i.test(h)) return insertarTabla(normalizarTabla(await tablaDesdeHTML(h))); }
+        if (it.types.includes('text/plain')) { const t = await (await it.getType('text/plain')).text(); if (/\t/.test(t)) return insertarTabla(normalizarTabla(tablaDesdeTexto(t), true)); }
+      }
+      aviso('Lo copiado no parece una tabla. Copia las celdas en Excel y pulsa Ctrl+V aquí.', 4500);
+    } catch { aviso('El navegador no dejó leer lo copiado: pulsa Ctrl+V aquí.', 4500); }
+  }
+};
+
+/* ==========================================================
+   OPCIONES AVANZADAS: PÁGINAS (borrar, en blanco, desde otro PDF)
+   ========================================================== */
+// aplica un cambio de páginas con pdf-lib, recarga y mueve las ediciones a su nueva página.
+// fn(doc) cambia el documento y devuelve mapa(páginaVieja) → páginaNueva (o null si se borró)
+async function cambiarPaginas(fn, mensaje, irA) {
+  if (ocupado) return; ocupado = true;
+  try {
+    terminarEdicion();
+    const doc = await PDFDocument.load(S.bytes, { ignoreEncryption: true });
+    const mapa = await fn(doc);
+    if (!mapa) return;
+    const nuevos = new Uint8Array(await doc.save());
+    const antes = { doc: true, bytes: S.bytes, objs: foto() };
+    const objs = foto().filter(o => mapa(o.page) != null).map(o => ({ ...o, page: mapa(o.page) }));
+    if (await recargarDoc(nuevos, objs, irA)) {
+      S.hist.push(antes); S.fut = []; marcarCambio();
+      aviso(mensaje + '  (↶ Deshacer lo revierte)', 3500);
+      if ($('#dlgPaginas').open) pintarMiniaturas();
+    }
+  } catch (e) { console.error(e); aviso('No se pudo cambiar las páginas: ' + (e.message || e), 5000); }
+  finally { ocupado = false; }
+}
+
+// quita los campos de formulario que viven solo en las páginas que se borran (si no, el formulario queda roto)
+function quitarCamposDe(doc, idxs) {
+  try {
+    const form = doc.getForm(), refs = new Set();
+    for (const i of idxs) (doc.getPage(i).node.Annots()?.asArray() || []).forEach(r => refs.add(String(r)));
+    for (const f of form.getFields()) {
+      const ws = f.acroField.getWidgets();
+      if (ws.length && ws.every(w => refs.has(String(doc.context.getObjectRef(w.dict))))) form.removeField(f);
+    }
+  } catch (e) { console.warn('Campos de las páginas borradas', e); }
+}
+function borrarPaginas(idxs) {
+  idxs = [...new Set(idxs)].sort((a, b) => a - b);
+  if (!idxs.length) return;
+  if (idxs.length >= S.paginas.length) { aviso('No se pueden borrar todas las páginas: el PDF debe tener al menos una.', 4000); return; }
+  const txt = idxs.length === 1 ? `Página ${idxs[0] + 1} borrada.` : `${idxs.length} páginas borradas.`;
+  return cambiarPaginas(doc => {
+    quitarCamposDe(doc, idxs);
+    [...idxs].reverse().forEach(i => doc.removePage(i));
+    return i => idxs.includes(i) ? null : i - idxs.filter(d => d < i).length;
+  }, txt, Math.max(0, idxs[0] - 1));
+}
+// despues = índice de la página tras la cual va (−1 = al principio)
+function paginaEnBlanco(despues) {
+  return cambiarPaginas(doc => {
+    const ref = doc.getPage(Math.max(0, Math.min(despues, doc.getPageCount() - 1)));
+    const { width, height } = ref.getSize();
+    const pg = doc.insertPage(despues + 1, [width, height]);
+    pg.setRotation(ref.getRotation());
+    return i => i > despues ? i + 1 : i;
+  }, `Página en blanco agregada (ahora es la ${despues + 2}).`, despues + 1);
+}
+function parsearPaginas(txt, n) {
+  if (/^\s*(todas?)?\s*$/i.test(txt)) return [...Array(n).keys()];
+  const lista = [];
+  for (const parte of txt.split(/[,;\s]+/).filter(Boolean)) {
+    const m = /^(\d+)\s*(?:-\s*(\d+))?$/.exec(parte); if (!m) return null;
+    let a = +m[1], b = m[2] ? +m[2] : a; if (a > b) [a, b] = [b, a];
+    if (a < 1 || b > n) return null;
+    for (let i = a; i <= b; i++) lista.push(i - 1);
+  }
+  return lista.length ? lista : null;
+}
+function pedirTexto(titulo, texto, valor, etiquetaOk = 'Aceptar') {
+  return new Promise(res => {
+    const d = $('#dlg'); $('#dlgTitulo').textContent = titulo;
+    const t = $('#dlgTexto'); t.innerHTML = ''; t.append(el('div', '', texto));
+    const inp = el('input'); inp.type = 'text'; inp.value = valor;
+    inp.style.cssText = 'margin-top:10px;width:100%;padding:8px 10px;border:1px solid var(--borde);border-radius:8px;font-size:1.05em';
+    t.append(inp);
+    const cont = $('#dlgBotones'); cont.innerHTML = ''; let r = null;
+    const ok = el('button', 'primario', etiquetaOk); ok.onclick = () => { r = inp.value; d.close(); };
+    const ca = el('button', '', 'Cancelar'); ca.onclick = () => d.close();
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } };
+    cont.append(ca, ok); d.onclose = () => res(r); d.showModal(); inp.focus(); inp.select();
+  });
+}
+let insertarTras = null;
+function elegirOtroPdf(despues) { insertarTras = despues; $('#inOtroPdf').click(); }
+$('#inOtroPdf').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let otro;
+  try { otro = await PDFDocument.load(await f.arrayBuffer()); }
+  catch (err) {
+    console.warn(err);
+    aviso(/encrypt/i.test(err.message) ? `«${f.name}» está protegido con contraseña: no se pueden copiar sus páginas.` : `No se pudo leer «${f.name}».`, 5000);
+    return;
+  }
+  const n = otro.getPageCount(), despues = insertarTras ?? S.paginas.length - 1;
+  let idxs = [...Array(n).keys()];
+  if (n > 1) {
+    let r = await pedirTexto(`📑 Insertar páginas de «${f.name}»`,
+      `Tiene ${n} páginas. Escribe cuáles quieres (por ejemplo: 1-3, 5) o deja «todas».`, 'todas', 'Insertar');
+    while (r != null && !(idxs = parsearPaginas(r, n))) {
+      r = await pedirTexto('Páginas no válidas', `Escribe números entre 1 y ${n}, por ejemplo: 1-3, 5. O «todas».`, r, 'Insertar');
+    }
+    if (r == null) return;
+  }
+  const lugar = despues < 0 ? 'al principio' : despues >= S.paginas.length - 1 ? 'al final' : `después de la página ${despues + 1}`;
+  await cambiarPaginas(async doc => {
+    const copias = await doc.copyPages(otro, idxs);
+    copias.forEach((pg, k) => doc.insertPage(despues + 1 + k, pg));
+    return i => i > despues ? i + copias.length : i;
+  }, `${idxs.length} página${idxs.length === 1 ? '' : 's'} de «${f.name}» agregada${idxs.length === 1 ? '' : 's'} ${lugar}.`, despues + 1);
+};
+
+/* ----- ventana con miniaturas ----- */
+let turnoMinis = 0;
+async function pintarMiniaturas() {
+  const lista = $('#pgLista'), turno = ++turnoMinis;
+  lista.innerHTML = '';
+  const marcadas = new Set();
+  const actualizarBorrar = () => {
+    const b = $('#pgBorrarSel'); b.disabled = !marcadas.size;
+    b.textContent = marcadas.size ? `🗑 Borrar las marcadas (${marcadas.size})` : '🗑 Borrar las marcadas';
+    b.onclick = () => borrarPaginas([...marcadas]);
+  };
+  actualizarBorrar();
+  const lienzos = [];
+  for (const p of S.paginas) {
+    const card = el('div', 'pg-card');
+    const lab = el('label'), chk = el('input'); chk.type = 'checkbox';
+    chk.onchange = () => { chk.checked ? marcadas.add(p.idx) : marcadas.delete(p.idx); card.classList.toggle('marcada', chk.checked); actualizarBorrar(); };
+    lab.append(chk, `Página ${p.idx + 1}`);
+    const cv = el('canvas', 'pg-mini'); lienzos.push([p, cv]);
+    cv.title = 'Ir a esta página'; cv.style.cursor = 'pointer';
+    cv.onclick = () => { $('#dlgPaginas').close(); p.el.scrollIntoView({ block: 'start' }); };
+    const acc = el('div', 'pg-acc');
+    const b1 = el('button', 'peligro', '🗑 Borrar esta página'); b1.onclick = () => borrarPaginas([p.idx]);
+    const b2 = el('button', '', '📄 En blanco después'); b2.onclick = () => paginaEnBlanco(p.idx);
+    const b3 = el('button', '', '📑 Otro PDF después'); b3.onclick = () => elegirOtroPdf(p.idx);
+    acc.append(b1, b2, b3);
+    card.append(lab, cv, acc); lista.append(card);
+  }
+  // las miniaturas se dibujan de a una, para que la ventana aparezca al tiro
+  for (const [p, cv] of lienzos) {
+    if (turno !== turnoMinis) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), esc = 150 / Math.max(p.vp1.width, p.vp1.height) * 1.2;
+    const vp = p.page.getViewport({ scale: esc * dpr });
+    cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+    cv.style.width = vp.width / dpr + 'px'; cv.style.height = vp.height / dpr + 'px';
+    try { await p.page.render({ canvasContext: cv.getContext('2d'), viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise; } catch {}
+  }
+}
+$('#btnAvanzado').onclick = () => {
+  if (!S.pdf) { aviso('Primero abre un PDF.'); return; }
+  terminarEdicion(); salirSello();
+  $('#dlgPaginas').showModal(); pintarMiniaturas();
+};
+$('#pgCerrar').onclick = () => $('#dlgPaginas').close();
+$('#pgBlancaFin').onclick = () => paginaEnBlanco(S.paginas.length - 1);
+$('#pgPdfFin').onclick = () => elegirOtroPdf(S.paginas.length - 1);
+$('#pgDeshacer').onclick = () => deshacer();
 
 /* ---------- inicio ---------- */
 setHerramienta('mover');
