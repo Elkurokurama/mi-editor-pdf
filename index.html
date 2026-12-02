@@ -548,7 +548,7 @@ function pointerObj(o, e) {
   e.stopPropagation();
   if (S.editando === o) return; // clic dentro del texto en edición: mover el cursor
   if (o.tipo === 'check') { e.preventDefault(); alternarCasilla(S.paginas[o.page], S.paginas[o.page].campos.find(c => c.k === o.k)); return; }
-  if (o.tipo === 'texto' && (S.herramienta === 'editar' || o.campo)) { e.preventDefault(); seleccionar(o); editarTexto(o, e.clientX, e.clientY); return; }
+  if (o.tipo === 'texto' && (S.herramienta === 'editar' || S.herramienta === 'texto' || o.campo)) { e.preventDefault(); seleccionar(o); editarTexto(o, e.clientX, e.clientY); return; }
   e.preventDefault(); terminarEdicion(); seleccionar(o);
   const redim = e.target.classList.contains('asa');
   const x0 = e.clientX, y0 = e.clientY, ini = { x: o.x, y: o.y, w: o.w, h: o.h }, f0 = foto();
@@ -586,7 +586,7 @@ function iniciarTapar(p, pt, e) {
 
 /* ---------- texto nuevo ---------- */
 function nuevoTexto(p, pt) {
-  setHerramienta('mover'); // también cierra cualquier edición abierta
+  terminarEdicion(); // la herramienta sigue activa: cada clic en la página crea otro texto
   const u = S.ultimo; pushHist();
   const o = agregarObj({ tipo: 'texto', page: p.idx, x: pt.x, y: pt.y - u.size * 0.6, size: u.size, fuente: u.fuente, b: u.b, i: u.i, color: u.color, text: '', nuevo: true });
   seleccionar(o); editarTexto(o);
@@ -725,7 +725,7 @@ function actualizarProps() {
     const ayudas = {
       mover: 'Selecciona y mueve lo que agregaste. Doble clic sobre un texto del PDF para editarlo.',
       editar: 'Haz clic sobre cualquier texto del PDF para cambiarlo o borrarlo. Los campos de formulario se ven en azul: clic para escribir o marcar.',
-      texto: 'Haz clic en el PDF donde quieras escribir.',
+      texto: 'Haz clic en el PDF donde quieras escribir. La herramienta sigue activa hasta que elijas otra (o pulses V para mover).',
       tapar: 'Arrastra un rectángulo sobre lo que quieras borrar (se tapa con el color del fondo).',
     };
     const pa = S.paginas[S.paginaActual || 0];
