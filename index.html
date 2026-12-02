@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi Editor PDF</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<style>
+:root{
+  --fondo:#e9ecf2; --panel:#fff; --borde:#d8dde6; --txt:#1c2230; --sutil:#667085;
+  --acento:#2563eb; --acento-s:#e0eaff; --peligro:#d92d20; --ok:#12805c;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--txt); background:var(--fondo);
+  display:grid; grid-template-rows:auto auto 1fr; grid-template-columns:1fr 290px;
+  grid-template-areas:"top top" "props props" "visor lado"; overflow:hidden;
+}
+button,select,input{font:inherit;color:inherit}
+button{
+  border:1px solid var(--borde); background:#fff; border-radius:8px; padding:6px 10px; cursor:pointer;
+  display:inline-flex; align-items:center; gap:5px; white-space:nowrap;
+}
+button:hover{background:#f3f5f9}
+button:disabled{opacity:.45;cursor:default}
+button.primario{background:var(--acento);border-color:var(--acento);color:#fff;font-weight:600}
+button.primario:hover{background:#1d4fd7}
+button.activo{background:var(--acento-s);border-color:var(--acento);color:#1847b8;font-weight:600}
+button.peligro{color:var(--peligro)}
+button.icono{padding:6px 9px}
+
+header{grid-area:top;display:flex;gap:6px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--borde);flex-wrap:wrap}
+.logo{font-weight:700;margin-right:6px;font-size:15px}
+.sep{width:1px;height:24px;background:var(--borde);margin:0 4px}
+.grupo{display:flex;gap:4px}
+#zNivel{min-width:46px;text-align:center;color:var(--sutil);font-variant-numeric:tabular-nums}
+#pagInfo{color:var(--sutil);margin-left:4px}
+#docNombre{margin-left:auto;color:var(--sutil);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+#props{grid-area:props;display:flex;gap:8px;align-items:center;padding:6px 12px;min-height:44px;background:#f8f9fc;border-bottom:1px solid var(--borde);flex-wrap:wrap}
+#props .ayuda{color:var(--sutil)}
+#props label{display:flex;align-items:center;gap:4px;color:var(--sutil)}
+#props input[type=number]{width:64px;padding:5px 6px;border:1px solid var(--borde);border-radius:6px}
+#props select{padding:5px 6px;border:1px solid var(--borde);border-radius:6px;background:#fff}
+#props input[type=color]{width:34px;height:30px;padding:2px;border:1px solid var(--borde);border-radius:6px;background:#fff}
+
+#visor{grid-area:visor;overflow:auto;position:relative}
+#paginas{display:flex;flex-direction:column;align-items:center;gap:18px;padding:24px}
+.pagina{position:relative;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18),0 6px 18px rgba(0,0,0,.06);flex:none}
+.pagina canvas{position:absolute;inset:0;width:100%;height:100%}
+.capa{position:absolute;inset:0;overflow:hidden}
+.num{position:absolute;left:-2px;top:-17px;font-size:11px;color:var(--sutil)}
+
+/* texto original del PDF */
+.tx{position:absolute;border-radius:2px;cursor:default}
+body.h-editar .tx{cursor:text}
+body.h-editar .tx:hover{background:rgba(37,99,235,.12);outline:1px solid rgba(37,99,235,.55)}
+body.h-editar .tx.campo{background:rgba(37,99,235,.07);outline:1px dashed rgba(37,99,235,.35)}
+body.h-editar .tx.casilla{cursor:pointer}
+.obj.check{display:flex;align-items:center;justify-content:center;font-weight:700;line-height:1;cursor:pointer;font-family:Arial,sans-serif}
+body.h-texto .capa{cursor:text}
+body.h-tapar .capa,body.h-tapar .tx{cursor:crosshair}
+body.sello .capa,body.sello .tx,body.sello .obj{cursor:copy !important}
+
+/* objetos añadidos */
+.tapa{position:absolute;z-index:1;pointer-events:none}
+.obj{position:absolute;z-index:3;cursor:move;user-select:none}
+.obj.tapar{z-index:1}
+.obj.imagen{z-index:2}
+.obj.imagen img{width:100%;height:100%;display:block;pointer-events:none}
+.obj.texto{white-space:pre;line-height:1.2;min-width:6px;min-height:1.2em;padding:0;margin:0;outline:none}
+.obj.texto.editando{cursor:text;user-select:text;outline:1.5px solid var(--acento);outline-offset:1px;background:rgba(255,255,255,.35)}
+.obj.sel{outline:1.5px dashed var(--acento);outline-offset:2px}
+.obj.texto:empty.sel::before{content:"(texto borrado)";color:#98a2b3;font-style:italic;font-size:12px}
+.asa{position:absolute;right:-7px;bottom:-7px;width:13px;height:13px;border-radius:50%;background:#fff;border:2px solid var(--acento);cursor:nwse-resize;display:none}
+.obj.sel .asa{display:block}
+
+#vacio{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px}
+.caja-vacia{max-width:520px;text-align:center;background:#fff;border:2px dashed #b9c2d3;border-radius:16px;padding:36px 28px}
+.caja-vacia h1{margin:0 0 8px;font-size:22px}
+.caja-vacia p{color:var(--sutil);margin:6px 0 18px}
+.caja-vacia ul{text-align:left;color:var(--sutil);margin:18px 0 0;padding-left:20px}
+body.arrastrando #visor{outline:3px dashed var(--acento);outline-offset:-10px}
+
+aside#lado{grid-area:lado;background:var(--panel);border-left:1px solid var(--borde);overflow:auto;padding:14px}
+aside h3{margin:0 0 10px;font-size:15px}
+aside h4{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--sutil)}
+.carpeta{background:#f6f8fb;border:1px solid var(--borde);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.carpeta .nombre{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.carpeta .fila{display:flex;gap:6px;flex-wrap:wrap}
+.opcion{display:flex;gap:6px;align-items:flex-start;margin:10px 0 0;color:var(--sutil);font-size:13px}
+.firmas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.firma{position:relative;border:1px solid var(--borde);border-radius:10px;padding:6px;cursor:pointer;background:
+  repeating-conic-gradient(#f3f4f6 0 25%,#fff 0 50%) 0 0/14px 14px}
+.firma:hover{border-color:var(--acento);box-shadow:0 0 0 2px var(--acento-s)}
+.firma.activa{border-color:var(--acento);box-shadow:0 0 0 3px #b9cdfc}
+.firma img{width:100%;height:56px;object-fit:contain;display:block;pointer-events:none}
+.firma span{display:block;font-size:11px;color:var(--sutil);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(255,255,255,.85);margin-top:3px;border-radius:4px;padding:0 3px}
+.firma .x{position:absolute;top:2px;right:2px;border:0;background:rgba(255,255,255,.9);padding:0 6px;border-radius:6px;color:var(--peligro);display:none}
+.firma:hover .x{display:block}
+.vacia{color:var(--sutil);font-size:13px;grid-column:1/-1;margin:2px 0}
+.acciones{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.nota{color:var(--sutil);font-size:12.5px;margin-top:12px}
+
+#fantasma{position:fixed;pointer-events:none;opacity:.75;z-index:50;display:none;max-width:180px;transform:translate(-50%,-50%)}
+
+dialog{border:0;border-radius:14px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.3);max-width:min(680px,94vw)}
+dialog::backdrop{background:rgba(15,20,30,.45)}
+dialog h2{margin:0 0 10px;font-size:18px}
+dialog .botones{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+#pad{width:600px;max-width:100%;height:220px;border:1px solid var(--borde);border-radius:10px;background:#fff;touch-action:none;cursor:crosshair;display:block}
+.pad-opc{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.pad-opc input[type=text]{padding:6px 8px;border:1px solid var(--borde);border-radius:6px;width:180px}
+.tinta{width:24px;height:24px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--borde);padding:0}
+.tinta.activo{box-shadow:0 0 0 2px var(--acento)}
+
+#aviso{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#1c2230;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;z-index:100;max-width:90vw}
+#aviso.ver{opacity:1;transform:translateX(-50%)}
+
+@media (max-width:820px){
+  body{grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto;grid-template-areas:"top" "props" "visor" "lado"}
+  aside#lado{border-left:0;border-top:1px solid var(--borde);max-height:34vh}
+  .firmas{grid-template-columns:repeat(4,1fr)}
+  #docNombre{display:none}
+}
+</style>
+</head>
+<body class="h-mover">
+
+<header>
+  <span class="logo">📄 Mi Editor PDF</span>
+  <button id="btnAbrir" title="Abrir un PDF (Ctrl+O)">📂 Abrir</button>
+  <button id="btnGuardar" class="primario" title="Guardar el PDF editado (Ctrl+S)" disabled>💾 Guardar PDF</button>
+  <span class="sep"></span>
+  <div class="grupo" id="herramientas">
+    <button data-h="mover" class="activo" title="Seleccionar y mover (V)">🖐️ Mover</button>
+    <button data-h="editar" title="Clic sobre un texto del PDF para cambiarlo o borrarlo (E)">✏️ Editar texto</button>
+    <button data-h="texto" title="Clic donde quieras escribir texto nuevo (T)">➕ Agregar texto</button>
+    <button data-h="tapar" title="Arrastra para tapar/borrar una zona (B)">🧽 Borrar zona</button>
+  </div>
+  <span class="sep"></span>
+  <button id="btnDeshacer" class="icono" title="Deshacer (Ctrl+Z)" disabled>↶</button>
+  <button id="btnRehacer" class="icono" title="Rehacer (Ctrl+Y)" disabled>↷</button>
+  <span class="sep"></span>
+  <button id="zMenos" class="icono" title="Alejar">−</button>
+  <span id="zNivel">100%</span>
+  <button id="zMas" class="icono" title="Acercar">+</button>
+  <button id="zAncho" class="icono" title="Ajustar al ancho">↔</button>
+  <span id="pagInfo"></span>
+  <span id="docNombre"></span>
+</header>
+
+<div id="props"></div>
+
+<main id="visor">
+  <div id="vacio">
+    <div class="caja-vacia">
+      <h1>Abre un PDF para empezar</h1>
+      <p>Arrástralo aquí o usa el botón. Todo se procesa en tu computador: el archivo no se sube a ningún sitio.</p>
+      <button class="primario" id="btnAbrir2">📂 Abrir PDF</button>
+      <ul>
+        <li><b>Editar texto:</b> clic sobre cualquier texto para cambiarlo o borrarlo.</li>
+        <li><b>Agregar texto:</b> clic donde quieras escribir.</li>
+        <li><b>Firmar:</b> elige tu firma a la derecha y haz clic donde va.</li>
+      </ul>
+    </div>
+  </div>
+  <div id="paginas"></div>
+</main>
+
+<aside id="lado">
+  <h3>✍️ Mis firmas</h3>
+  <div class="carpeta" id="carpeta"></div>
+  <label class="opcion"><input type="checkbox" id="quitarFondo" checked> Quitar fondo blanco y recortar márgenes al firmar</label>
+  <div id="listaFirmas"></div>
+  <div class="acciones">
+    <button id="btnDibujar">✏️ Dibujar firma</button>
+    <button id="btnSubirFirma">🖼️ Subir imagen</button>
+  </div>
+  <p class="nota">Haz clic en una firma y luego en el lugar del PDF donde va (o arrástrala). Después puedes moverla y cambiar su tamaño con el círculo azul.</p>
+</aside>
+
+<img id="fantasma" alt="">
+<div id="aviso"></div>
+
+<input type="file" id="inPdf" accept="application/pdf,.pdf" hidden>
+<input type="file" id="inImg" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+<input type="file" id="inCarpeta" webkitdirectory multiple hidden>
+
+<dialog id="dlgFirma">
+  <h2>✏️ Dibuja tu firma</h2>
+  <canvas id="pad"></canvas>
+  <div class="pad-opc">
+    <span>Tinta:</span>
+    <button class="tinta activo" data-c="#111827" style="background:#111827" title="Negro"></button>
+    <button class="tinta" data-c="#1d3fbf" style="background:#1d3fbf" title="Azul"></button>
+    <label>Grosor <input type="range" id="padGrosor" min="1" max="8" value="3"></label>
+    <button id="padLimpiar">🧹 Limpiar</button>
+  </div>
+  <div class="pad-opc">
+    <label>Nombre <input type="text" id="padNombre" value="Mi firma"></label>
+    <label id="padEnCarpetaL"><input type="checkbox" id="padEnCarpeta" checked> Guardarla en mi carpeta de firmas</label>
+  </div>
+  <div class="botones">
+    <button id="padCancelar">Cancelar</button>
+    <button id="padUsar" class="primario">Guardar y usar</button>
+  </div>
+</dialog>
+
+<dialog id="dlg">
+  <h2 id="dlgTitulo"></h2>
+  <div id="dlgTexto"></div>
+  <div class="botones" id="dlgBotones"></div>
+</dialog>
+
+<script type="module">
+import * as pdfjsLib from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+const { PDFDocument, StandardFonts, rgb, degrees } = PDFLib;
+
+const $ = s => document.querySelector(s);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+/* ---------- estado ---------- */
+const S = {
+  bytes: null, nombre: 'documento.pdf', archivo: null, pdf: null, paginas: [],
+  escala: 1, objs: [], sel: null, editando: null, herramienta: 'mover',
+  hist: [], fut: [], sello: null, sinGuardar: false, sigId: 1,
+  ultimo: { fuente: 'Helvetica', size: 12, color: '#000000', b: false, i: false },
+  carpeta: null, firmasCarpeta: [], firmasLocales: [],
+};
+const nuevoId = () => S.sigId++;
+
+/* ---------- fuentes ---------- */
+const FUENTES = {
+  Helvetica: { css: 'Helvetica, Arial, sans-serif', std: ['Helvetica', 'HelveticaOblique', 'HelveticaBold', 'HelveticaBoldOblique'], nombre: 'Helvetica / Arial' },
+  Times:     { css: '"Times New Roman", Times, serif', std: ['TimesRoman', 'TimesRomanItalic', 'TimesRomanBold', 'TimesRomanBoldItalic'], nombre: 'Times' },
+  Courier:   { css: '"Courier New", Courier, monospace', std: ['Courier', 'CourierOblique', 'CourierBold', 'CourierBoldOblique'], nombre: 'Courier' },
+};
+// distancia (en tamaños de letra) desde arriba de la línea hasta la base del texto, medida en este navegador
+const BASE = {};
+function medirBases() {
+  for (const [k, f] of Object.entries(FUENTES)) {
+    const d = el('div'); d.style.cssText = `position:absolute;visibility:hidden;top:0;left:0;font:100px/1.2 ${f.css};white-space:pre`;
+    d.textContent = 'Hg'; const m = el('span'); m.style.cssText = 'display:inline-block;width:1px;height:0';
+    d.append(m); document.body.append(d);
+    BASE[k] = (m.offsetTop) / 100 || 0.94; d.remove();
+  }
+}
+medirBases();
+
+/* ---------- avisos y diálogos (sin alert/confirm) ---------- */
+let tAviso;
+function aviso(msg, ms = 2600) { const a = $('#aviso'); a.textContent = msg; a.classList.add('ver'); clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove('ver'), ms); }
+function preguntar(titulo, texto, botones) {
+  return new Promise(res => {
+    const d = $('#dlg'); $('#dlgTitulo').textContent = titulo; $('#dlgTexto').textContent = texto;
+    const cont = $('#dlgBotones'); cont.innerHTML = '';
+    botones.forEach(([etq, val, cls]) => { const b = el('button', cls || '', etq); b.onclick = () => { d.close(); res(val); }; cont.append(b); });
+    d.onclose = () => res(null); d.showModal();
+  });
+}
+
+/* ---------- IndexedDB (carpeta de firmas y firmas guardadas) ---------- */
+const idb = (() => {
+  let dbp;
+  const abrir = () => dbp ||= new Promise((res, rej) => {
+    const r = indexedDB.open('mi-editor-pdf', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const op = async (modo, fn) => { const db = await abrir(); return new Promise((res, rej) => { const t = db.transaction('kv', modo); const q = fn(t.objectStore('kv')); t.oncomplete = () => res(q.result); t.onerror = () => rej(t.error); }); };
+  return { get: k => op('readonly', s => s.get(k)), set: (k, v) => op('readwrite', s => s.put(v, k)), del: k => op('readwrite', s => s.delete(k)) };
+})();
+
+/* ==========================================================
+   ABRIR PDF
+   ========================================================== */
+async function abrirDialogo() {
+  if (!(await confirmarDescartar())) return;
+  if (window.showOpenFilePicker) {
+    try {
+      const [h] = await showOpenFilePicker({ id: 'pdfs', types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
+      const f = await h.getFile(); S.archivo = h;
+      return abrirBytes(await f.arrayBuffer(), f.name);
+    } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  $('#inPdf').click();
+}
+$('#inPdf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { S.archivo = null; abrirBytes(await f.arrayBuffer(), f.name); } };
+$('#btnAbrir').onclick = abrirDialogo; $('#btnAbrir2').onclick = abrirDialogo;
+
+async function confirmarDescartar() {
+  if (!S.sinGuardar) return true;
+  return (await preguntar('Hay cambios sin guardar', 'Si abres otro PDF se perderán los cambios del actual.', [['Cancelar', false], ['Descartar cambios', true, 'peligro']])) === true;
+}
+
+async function abrirBytes(buf, nombre) {
+  let pdf;
+  const bytes = new Uint8Array(buf);
+  const CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/';
+  try { pdf = await pdfjsLib.getDocument({ data: bytes.slice(), standardFontDataUrl: CDN + 'standard_fonts/', cMapUrl: CDN + 'cmaps/', cMapPacked: true }).promise; }
+  catch (e) {
+    if (e.name === 'PasswordException') return aviso('Este PDF tiene contraseña: no se puede abrir.', 4000);
+    console.error(e); return aviso('No se pudo leer el archivo. ¿Es un PDF válido?', 4000);
+  }
+  if (S.pdf) S.pdf.destroy();
+  Object.assign(S, { bytes, nombre: nombre || 'documento.pdf', pdf, objs: [], sel: null, editando: null, hist: [], fut: [], sinGuardar: false });
+  $('#docNombre').textContent = S.nombre; $('#docNombre').title = S.nombre;
+  $('#vacio').style.display = 'none'; $('#btnGuardar').disabled = false;
+  const cont = $('#paginas'); cont.innerHTML = ''; S.paginas = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const p = { idx: i - 1, page, vp1: page.getViewport({ scale: 1 }), rot: page.rotate % 360, items: null, txs: [] };
+    p.el = el('div', 'pagina'); p.el.dataset.i = p.idx;
+    p.canvas = el('canvas'); p.capa = el('div', 'capa');
+    p.el.append(p.canvas, p.capa, el('div', 'num', `Página ${i}`));
+    cont.append(p.el); S.paginas.push(p);
+    prepararCapa(p); observador.observe(p.el);
+  }
+  const ancho = Math.max(...S.paginas.map(p => p.vp1.width));
+  setEscala(Math.min(1.6, Math.max(0.5, ($('#visor').clientWidth - 60) / ancho)), false);
+  $('#visor').scrollTop = 0;
+  actualizarBotones(); actualizarProps(); actualizarPagina();
+}
+
+/* ---------- pintar páginas (solo las visibles) ---------- */
+const observador = new IntersectionObserver(ents => {
+  for (const en of ents) { const p = S.paginas[+en.target.dataset.i]; if (!p) continue; p.visible = en.isIntersecting; if (p.visible) pintar(p); }
+}, { root: $('#visor'), rootMargin: '800px 0px' });
+
+async function pintar(p) {
+  const esc = S.escala;
+  if (p.pintada === esc || p.pintando) return;
+  p.pintando = true;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const vp = p.page.getViewport({ scale: esc * dpr });
+  const tmp = el('canvas'); tmp.width = Math.floor(vp.width); tmp.height = Math.floor(vp.height);
+  try {
+    // ENABLE: los campos de formulario y anotaciones se pintan en el lienzo (si no, los valores no se ven)
+    await p.page.render({ canvasContext: tmp.getContext('2d', { willReadFrequently: true }), viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
+    // se intercambia el lienzo ya pintado para que no parpadee al hacer zoom
+    tmp.className = p.canvas.className; p.canvas.replaceWith(tmp); p.canvas = tmp;
+    p.pintada = esc; p.dpr = dpr;
+  } catch (e) { console.warn(e); }
+  p.pintando = false;
+  if (!p.items) await cargarTextos(p);
+  if (S.escala !== esc && p.visible) pintar(p);
+}
+
+async function cargarTextos(p) {
+  p.items = [];
+  let tc;
+  try { tc = await p.page.getTextContent(); } catch { return; }
+  const vt = p.vp1.transform;
+  // fuentes «corridas» (PDF de Word con la fuente mal declarada): el texto sale con caracteres de control
+  const corridas = new Set(tc.items.filter(it => /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(it.str || '')).map(it => it.fontName));
+  tc.items.forEach(it => {
+    if (!it.str || !it.str.trim()) return;
+    const t = pdfjsLib.Util.transform(vt, it.transform);
+    const size = Math.hypot(t[2], t[3]);
+    if (size < 2 || Math.abs(t[1]) > 0.01 * size || t[0] <= 0) return; // solo texto horizontal
+    const w = it.width > 0 ? it.width : it.str.length * size * 0.5;
+    const str = corridas.has(it.fontName) ? legible(it.str) : it.str;
+    p.items.push({ i: p.items.length, str, x: t[4], base: t[5], size, w, fontName: it.fontName, fam: (tc.styles[it.fontName] || {}).fontFamily || '' });
+  });
+  for (const it of p.items) {
+    const d = el('div', 'tx'); d.dataset.i = it.i; d.title = 'Clic para editar este texto';
+    p.capa.prepend(d); p.txs[it.i] = d;
+  }
+  await cargarCampos(p);
+  ubicarTxs(p);
+  if (S.herramienta === 'editar') actualizarProps();
+}
+function legible(s) { return [...s].map(c => { const n = c.codePointAt(0); return n < 0xe0 ? String.fromCodePoint(n + 29) : c; }).join(''); }
+
+/* campos de formulario (AcroForm): texto y casillas */
+async function cargarCampos(p) {
+  p.campos = []; p.widgets = []; p.txc = [];
+  let anots = [];
+  try { anots = await p.page.getAnnotations({ intent: 'display' }); } catch { return; }
+  for (const a of anots) {
+    if (a.subtype !== 'Widget' || !a.rect || a.hidden || a.noView) continue;
+    const r = p.vp1.convertToViewportRectangle(a.rect);
+    const caja = { x: Math.min(r[0], r[2]), y: Math.min(r[1], r[3]), w: Math.abs(r[2] - r[0]), h: Math.abs(r[3] - r[1]) };
+    if (caja.w < 2 || caja.h < 2) continue;
+    p.widgets.push(caja);
+    let c = null;
+    if (a.fieldType === 'Tx' && !a.hasOwnCanvas) {
+      const da = a.defaultAppearanceData || {};
+      const size = da.fontSize > 0 ? da.fontSize : (a.multiLine ? 10 : Math.min(12, caja.h * 0.72));
+      c = { tipo: 'texto', nombre: a.fieldName, valor: typeof a.fieldValue === 'string' ? a.fieldValue : '', multi: !!a.multiLine, alinear: ['left', 'center', 'right'][a.textAlignment || 0] || 'left', size, caja, max: a.maxLen || 0 };
+    } else if (a.fieldType === 'Btn' && a.checkBox) {
+      c = { tipo: 'check', nombre: a.fieldName, valor: !!a.fieldValue && a.fieldValue !== 'Off', caja };
+    }
+    if (!c) continue;
+    c.k = 'c' + p.campos.length; p.campos.push(c);
+    const d = el('div', 'tx campo' + (c.tipo === 'check' ? ' casilla' : '')); d.dataset.c = p.campos.length - 1;
+    d.title = c.tipo === 'check' ? `Casilla «${c.nombre}»: clic para marcar/desmarcar` : `Campo «${c.nombre}»: clic para escribir`;
+    p.capa.prepend(d); p.txc.push(d);
+  }
+}
+function cajaItem(it) { return { x: it.x - 1, y: it.base - it.size * 0.93, w: it.w + 2, h: it.size * 1.2 }; }
+function ubicarTxs(p) {
+  const k = S.escala;
+  (p.items || []).forEach(it => {
+    const d = p.txs[it.i], c = cajaItem(it);
+    Object.assign(d.style, { left: c.x * k + 'px', top: c.y * k + 'px', width: c.w * k + 'px', height: c.h * k + 'px' });
+  });
+  (p.campos || []).forEach((cp, n) => {
+    const d = p.txc[n], c = cp.caja;
+    Object.assign(d.style, { left: c.x * k + 'px', top: c.y * k + 'px', width: c.w * k + 'px', height: c.h * k + 'px' });
+  });
+}
+
+/* ---------- zoom ---------- */
+function setEscala(k, mantener = true) {
+  k = Math.min(4, Math.max(0.25, k));
+  const v = $('#visor'), rel = v.scrollHeight ? (v.scrollTop + v.clientHeight / 2) / v.scrollHeight : 0;
+  S.escala = k;
+  for (const p of S.paginas) {
+    p.el.style.width = p.vp1.width * k + 'px'; p.el.style.height = p.vp1.height * k + 'px';
+    ubicarTxs(p);
+    if (p.visible) pintar(p);
+  }
+  S.objs.forEach(pintarObj);
+  $('#zNivel').textContent = Math.round(k * 100) + '%';
+  if (mantener) v.scrollTop = rel * v.scrollHeight - v.clientHeight / 2;
+}
+$('#zMas').onclick = () => setEscala(S.escala * 1.2);
+$('#zMenos').onclick = () => setEscala(S.escala / 1.2);
+$('#zAncho').onclick = () => { if (S.paginas.length) setEscala(($('#visor').clientWidth - 60) / Math.max(...S.paginas.map(p => p.vp1.width))); };
+$('#visor').addEventListener('wheel', e => { if (e.ctrlKey && S.paginas.length) { e.preventDefault(); setEscala(S.escala * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); } }, { passive: false });
+
+function actualizarPagina() {
+  const v = $('#visor'), r = v.getBoundingClientRect(), cy = r.top + r.height / 2;
+  let act = 0;
+  S.paginas.forEach(p => { const b = p.el.getBoundingClientRect(); if (b.top <= cy) act = p.idx; });
+  S.paginaActual = act;
+  $('#pagInfo').textContent = S.paginas.length ? `Pág. ${act + 1} / ${S.paginas.length}` : '';
+}
+$('#visor').addEventListener('scroll', () => { const a = S.paginaActual; actualizarPagina(); if (a !== S.paginaActual && !S.sel) actualizarProps(); }, { passive: true });
+
+/* ==========================================================
+   HERRAMIENTAS Y EVENTOS DE LA PÁGINA
+   ========================================================== */
+function setHerramienta(h) {
+  terminarEdicion(); salirSello();
+  S.herramienta = h;
+  document.body.className = document.body.className.replace(/\bh-\w+/g, '').trim() + ' h-' + h;
+  document.querySelectorAll('#herramientas button').forEach(b => b.classList.toggle('activo', b.dataset.h === h));
+  actualizarProps();
+}
+document.querySelectorAll('#herramientas button').forEach(b => b.onclick = () => setHerramienta(b.dataset.h));
+
+function punto(p, e) { const r = p.el.getBoundingClientRect(); return { x: (e.clientX - r.left) / S.escala, y: (e.clientY - r.top) / S.escala }; }
+
+function prepararCapa(p) {
+  const c = p.capa;
+  c.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    const pt = punto(p, e);
+    if (S.sello) { e.preventDefault(); colocarFirma(S.sello, p, pt.x, pt.y); salirSello(); return; }
+    if (e.target.closest('.obj')) return;
+    const tx = e.target.closest('.tx');
+    if (tx && S.herramienta === 'editar') { e.preventDefault(); abrirTx(p, tx, e); return; }
+    if (S.herramienta === 'texto') { e.preventDefault(); nuevoTexto(p, pt); return; }
+    if (S.herramienta === 'tapar') { e.preventDefault(); iniciarTapar(p, pt, e); return; }
+    terminarEdicion(); seleccionar(null);
+  });
+  c.addEventListener('dblclick', e => {
+    const tx = e.target.closest('.tx');
+    if (tx && S.herramienta === 'mover') abrirTx(p, tx, e);
+  });
+  c.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('text/firma')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+  c.addEventListener('drop', e => {
+    const id = e.dataTransfer.getData('text/firma'); if (!id) return;
+    e.preventDefault(); e.stopPropagation();
+    const f = todasFirmas().find(f => f.id === id); if (!f) return;
+    const pt = punto(p, e); colocarFirma(f, p, pt.x, pt.y);
+  });
+}
+
+/* ---------- historial ---------- */
+const foto = () => S.objs.map(({ el, elTapa, ...r }) => ({ ...r, cover: r.cover ? { ...r.cover } : undefined }));
+function pushHist(f = foto()) { S.hist.push(f); if (S.hist.length > 150) S.hist.shift(); S.fut = []; marcarCambio(); }
+function restaurar(f) {
+  S.objs.forEach(quitarDom); S.objs = f.map(o => ({ ...o, cover: o.cover ? { ...o.cover } : undefined }));
+  S.objs.forEach(crearEl); S.sel = null; S.editando = null; actualizarProps(); marcarCambio();
+}
+function deshacer() { terminarEdicion(); if (!S.hist.length) return; S.fut.push(foto()); restaurar(S.hist.pop()); }
+function rehacer() { terminarEdicion(); if (!S.fut.length) return; S.hist.push(foto()); restaurar(S.fut.pop()); }
+$('#btnDeshacer').onclick = deshacer; $('#btnRehacer').onclick = rehacer;
+function marcarCambio() { S.sinGuardar = S.objs.length > 0 || S.hist.length > 0; actualizarBotones(); }
+function actualizarBotones() { $('#btnDeshacer').disabled = !S.hist.length; $('#btnRehacer').disabled = !S.fut.length; }
+
+/* ---------- objetos: DOM ---------- */
+function quitarDom(o) { o.el?.remove(); o.elTapa?.remove(); o.el = o.elTapa = null; }
+function crearEl(o) {
+  const p = S.paginas[o.page]; quitarDom(o);
+  if (o.cover) { o.elTapa = el('div', 'tapa'); p.capa.append(o.elTapa); }
+  const e = el('div', 'obj ' + o.tipo); o.el = e;
+  if (o.tipo === 'imagen') { const im = new Image(); im.src = o.url; im.draggable = false; e.append(im); }
+  if (o.tipo === 'texto') { e.textContent = o.text; e.spellcheck = false; }
+  else if (o.tipo === 'check') { e.textContent = o.valor ? '✕' : ''; e.title = 'Clic para marcar/desmarcar'; }
+  else e.append(el('div', 'asa'));
+  e.addEventListener('pointerdown', ev => pointerObj(o, ev));
+  e.addEventListener('dblclick', ev => { if (o.tipo === 'texto' && !S.sello) editarTexto(o, ev.clientX, ev.clientY); });
+  if (o.tipo === 'texto') {
+    e.addEventListener('input', () => { o.text = leerTexto(e); });
+    e.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.preventDefault(); terminarEdicion(); } });
+  }
+  p.capa.append(e); pintarObj(o);
+  if (S.sel === o) e.classList.add('sel');
+}
+function pintarObj(o) {
+  const k = S.escala, e = o.el; if (!e) return;
+  e.style.left = o.x * k + 'px'; e.style.top = o.y * k + 'px';
+  if (o.tipo === 'texto') {
+    Object.assign(e.style, { fontSize: o.size * k + 'px', fontFamily: FUENTES[o.fuente].css, fontWeight: o.b ? '700' : '400', fontStyle: o.i ? 'italic' : 'normal', color: o.color });
+    if (o.ancho) Object.assign(e.style, { width: o.ancho * k + 'px', textAlign: o.alinear || 'left', overflow: 'hidden' });
+  } else if (o.tipo === 'check') {
+    Object.assign(e.style, { width: o.w * k + 'px', height: o.h * k + 'px', fontSize: Math.min(o.w, o.h) * 0.75 * k + 'px' });
+  } else {
+    e.style.width = o.w * k + 'px'; e.style.height = o.h * k + 'px';
+    if (o.tipo === 'tapar') e.style.background = o.color;
+  }
+  if (o.cover && o.elTapa) {
+    const c = o.cover;
+    Object.assign(o.elTapa.style, { left: c.x * k + 'px', top: c.y * k + 'px', width: c.w * k + 'px', height: c.h * k + 'px', background: c.color });
+  }
+}
+function leerTexto(e) { return e.innerText.replace(/\r/g, '').replace(/\n$/, ''); }
+function agregarObj(o) { o.id = nuevoId(); S.objs.push(o); crearEl(o); return o; }
+function eliminarObj(o) { quitarDom(o); S.objs = S.objs.filter(x => x !== o); if (S.sel === o) S.sel = null; if (S.editando === o) S.editando = null; actualizarProps(); marcarCambio(); }
+
+function seleccionar(o) {
+  if (S.sel && S.sel !== o) S.sel.el?.classList.remove('sel');
+  S.sel = o; o?.el?.classList.add('sel');
+  actualizarProps();
+}
+
+/* ---------- arrastrar / redimensionar ---------- */
+function pointerObj(o, e) {
+  if (e.button !== 0 || S.sello) return; // con firma activa, el clic lo toma la página
+  e.stopPropagation();
+  if (S.editando === o) return; // clic dentro del texto en edición: mover el cursor
+  if (o.tipo === 'check') { e.preventDefault(); alternarCasilla(S.paginas[o.page], S.paginas[o.page].campos.find(c => c.k === o.k)); return; }
+  if (o.tipo === 'texto' && (S.herramienta === 'editar' || o.campo)) { e.preventDefault(); seleccionar(o); editarTexto(o, e.clientX, e.clientY); return; }
+  e.preventDefault(); terminarEdicion(); seleccionar(o);
+  const redim = e.target.classList.contains('asa');
+  const x0 = e.clientX, y0 = e.clientY, ini = { x: o.x, y: o.y, w: o.w, h: o.h }, f0 = foto();
+  let movido = false;
+  const tgt = e.target; tgt.setPointerCapture(e.pointerId);
+  const mov = ev => {
+    const dx = (ev.clientX - x0) / S.escala, dy = (ev.clientY - y0) / S.escala;
+    if (!movido && Math.hypot(dx, dy) * S.escala < 3) return;
+    if (!movido) { movido = true; pushHist(f0); o.nuevo = false; }
+    if (redim) {
+      if (o.tipo === 'imagen' && !ev.shiftKey) { o.w = Math.max(12, ini.w + dx); o.h = o.w * ini.h / ini.w; }
+      else { o.w = Math.max(4, ini.w + dx); o.h = Math.max(4, ini.h + dy); }
+    } else { o.x = ini.x + dx; o.y = ini.y + dy; }
+    pintarObj(o);
+  };
+  const fin = () => { tgt.removeEventListener('pointermove', mov); tgt.removeEventListener('pointerup', fin); tgt.removeEventListener('pointercancel', fin); };
+  tgt.addEventListener('pointermove', mov); tgt.addEventListener('pointerup', fin); tgt.addEventListener('pointercancel', fin);
+}
+
+/* ---------- borrar zona ---------- */
+function iniciarTapar(p, pt, e) {
+  terminarEdicion();
+  const f0 = foto();
+  const o = agregarObj({ tipo: 'tapar', page: p.idx, x: pt.x, y: pt.y, w: 0, h: 0, color: S.ultimo.tapar || '#ffffff' });
+  seleccionar(o);
+  const cap = p.capa; cap.setPointerCapture(e.pointerId);
+  const mov = ev => { const q = punto(p, ev); o.x = Math.min(pt.x, q.x); o.y = Math.min(pt.y, q.y); o.w = Math.abs(q.x - pt.x); o.h = Math.abs(q.y - pt.y); pintarObj(o); };
+  const fin = () => {
+    cap.removeEventListener('pointermove', mov); cap.removeEventListener('pointerup', fin);
+    if (o.w < 3 || o.h < 3) { eliminarObj(o); return; }
+    pushHist(f0); aviso('Zona borrada. Puedes moverla o ajustar su tamaño.');
+  };
+  cap.addEventListener('pointermove', mov); cap.addEventListener('pointerup', fin);
+}
+
+/* ---------- texto nuevo ---------- */
+function nuevoTexto(p, pt) {
+  setHerramienta('mover'); // también cierra cualquier edición abierta
+  const u = S.ultimo; pushHist();
+  const o = agregarObj({ tipo: 'texto', page: p.idx, x: pt.x, y: pt.y - u.size * 0.6, size: u.size, fuente: u.fuente, b: u.b, i: u.i, color: u.color, text: '', nuevo: true });
+  seleccionar(o); editarTexto(o);
+}
+
+/* ---------- editar texto original del PDF ---------- */
+function detectarFuente(p, it) {
+  let nombre = '';
+  try { if (p.page.commonObjs.has(it.fontName)) nombre = p.page.commonObjs.get(it.fontName)?.name || ''; } catch {}
+  const n = nombre + ' ' + it.fam;
+  let fam = 'Helvetica';
+  if (/courier|mono/i.test(n)) fam = 'Courier';
+  else if (/times|roman|garamond|georgia|cambria|book|minion|(^|[^-])serif/i.test(n) && !/sans/i.test(n)) fam = 'Times';
+  return { fam, b: /bold|black|heavy|semibold|demi|,b\b/i.test(nombre), i: /italic|oblique/i.test(nombre) };
+}
+function muestrear(p, c) {
+  const res = { fondo: '#ffffff', texto: '#000000' };
+  if (!p.pintada) return res;
+  const R = p.pintada * p.dpr, ctx = p.canvas.getContext('2d', { willReadFrequently: true });
+  const x = Math.max(0, Math.floor(c.x * R) - 1), y = Math.max(0, Math.floor(c.y * R) - 1);
+  const w = Math.min(p.canvas.width - x, Math.ceil(c.w * R) + 2), h = Math.min(p.canvas.height - y, Math.ceil(c.h * R) + 2);
+  if (w < 3 || h < 3) return res;
+  let d; try { d = ctx.getImageData(x, y, w, h).data; } catch { return res; }
+  const cuenta = new Map(); const px = (i, j) => { const k = (j * w + i) * 4; return [d[k], d[k + 1], d[k + 2]]; };
+  const sumar = c => { const key = (c[0] >> 3) + ',' + (c[1] >> 3) + ',' + (c[2] >> 3); const v = cuenta.get(key) || { n: 0, c }; v.n++; cuenta.set(key, v); };
+  for (let i = 0; i < w; i++) { sumar(px(i, 0)); sumar(px(i, h - 1)); }
+  for (let j = 0; j < h; j++) { sumar(px(0, j)); sumar(px(w - 1, j)); }
+  let bg = [255, 255, 255], mx = 0; for (const v of cuenta.values()) if (v.n > mx) { mx = v.n; bg = v.c; }
+  let fg = [0, 0, 0], dist = 0;
+  for (let k = 0; k < d.length; k += 4) { const dd = Math.abs(d[k] - bg[0]) + Math.abs(d[k + 1] - bg[1]) + Math.abs(d[k + 2] - bg[2]); if (dd > dist) { dist = dd; fg = [d[k], d[k + 1], d[k + 2]]; } }
+  const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+  res.fondo = hex(bg); res.texto = dist > 90 ? hex(fg) : '#000000';
+  return res;
+}
+function editarOriginal(p, it, cx, cy) {
+  if (!it) return;
+  const ya = S.objs.find(o => o.page === p.idx && o.k === it.i);
+  if (ya) { seleccionar(ya); editarTexto(ya, cx, cy); return; }
+  terminarEdicion();
+  const f = detectarFuente(p, it), caja = cajaItem(it), col = muestrear(p, caja);
+  pushHist();
+  const o = agregarObj({
+    tipo: 'texto', page: p.idx, k: it.i, original: it.str, text: it.str, nuevo: true,
+    size: it.size, fuente: f.fam, b: f.b, i: f.i, color: col.texto,
+    x: it.x, y: it.base - BASE[f.fam] * it.size, cover: { ...caja, color: col.fondo },
+  });
+  seleccionar(o); editarTexto(o, cx, cy);
+}
+
+function abrirTx(p, tx, e) {
+  if (tx.dataset.c != null) {
+    const c = p.campos[+tx.dataset.c];
+    return c.tipo === 'check' ? alternarCasilla(p, c) : editarCampo(p, c, e.clientX, e.clientY);
+  }
+  editarOriginal(p, p.items[+tx.dataset.i], e.clientX, e.clientY);
+}
+function editarCampo(p, c, cx, cy) {
+  const ya = S.objs.find(o => o.page === p.idx && o.k === c.k);
+  if (ya) { seleccionar(ya); editarTexto(ya, cx, cy); return; }
+  terminarEdicion();
+  const b = c.caja, col = muestrear(p, { x: b.x + 1, y: b.y + 1, w: b.w - 2, h: b.h - 2 });
+  pushHist();
+  const o = agregarObj({
+    tipo: 'texto', page: p.idx, k: c.k, original: c.valor, text: c.valor, nuevo: true,
+    campo: { nombre: c.nombre, max: c.max }, ancho: b.w - 4, alinear: c.alinear,
+    size: c.size, fuente: 'Helvetica', b: false, i: false, color: '#000000',
+    x: b.x + 2, y: c.multi ? b.y + 2 : b.y + (b.h - c.size * 1.2) / 2,
+    cover: { x: b.x + 1, y: b.y + 1, w: b.w - 2, h: b.h - 2, color: col.fondo },
+  });
+  seleccionar(o); editarTexto(o, cx, cy);
+}
+function alternarCasilla(p, c) {
+  terminarEdicion(); pushHist();
+  let o = S.objs.find(o => o.page === p.idx && o.k === c.k);
+  if (o) {
+    o.valor = !o.valor;
+    if (o.valor === c.valor) { eliminarObj(o); return; } // vuelve a como estaba
+    crearEl(o);
+  } else {
+    const b = c.caja, m = Math.min(b.w, b.h) * 0.18;
+    o = agregarObj({ tipo: 'check', page: p.idx, k: c.k, campo: { nombre: c.nombre }, valor: !c.valor, x: b.x, y: b.y, w: b.w, h: b.h,
+      cover: { x: b.x + m, y: b.y + m, w: b.w - 2 * m, h: b.h - 2 * m, color: '#ffffff' } });
+  }
+  seleccionar(o);
+}
+
+function editarTexto(o, cx, cy) {
+  if (S.editando === o) return;
+  terminarEdicion();
+  S.editando = o; o._antes = o.text; S.fotoEdicion = foto();
+  const e = o.el;
+  try { e.contentEditable = 'plaintext-only'; } catch { e.contentEditable = 'true'; }
+  if (e.contentEditable !== 'plaintext-only') e.contentEditable = 'true';
+  e.classList.add('editando'); e.focus();
+  const sel = getSelection();
+  let r = cx != null && document.caretRangeFromPoint ? document.caretRangeFromPoint(cx, cy) : null;
+  if (!r || !e.contains(r.startContainer)) { r = document.createRange(); r.selectNodeContents(e); r.collapse(false); }
+  sel.removeAllRanges(); sel.addRange(r);
+  actualizarProps();
+}
+function terminarEdicion() {
+  const o = S.editando; if (!o) return;
+  S.editando = null;
+  if (o.el) { o.text = leerTexto(o.el); o.el.contentEditable = 'false'; o.el.classList.remove('editando'); o.el.textContent = o.text; }
+  getSelection().removeAllRanges();
+  const sinCambio = o.original != null ? o.text === o.original : !o.text.trim();
+  if (o.nuevo) {
+    o.nuevo = false;
+    if (sinCambio) { eliminarObj(o); S.hist.pop(); actualizarBotones(); marcarCambio(); return; }
+  } else if (o.original == null && !o.text.trim()) { pushHist(S.fotoEdicion); eliminarObj(o); return; }
+  else if (o.text !== o._antes) pushHist(S.fotoEdicion);
+  actualizarProps();
+}
+
+/* ---------- borrar selección ---------- */
+function borrarSel() {
+  const o = S.sel; if (!o) return;
+  if (o.tipo === 'texto' && o.original != null) {
+    if (S.editando === o) { o.el.textContent = ''; terminarEdicion(); } // queda registrado como cambio
+    else { pushHist(); o.text = ''; o.el.textContent = ''; o.nuevo = false; }
+    if (!S.objs.includes(o)) return;
+    aviso('Texto borrado. «↺ Restaurar» lo devuelve.');
+    actualizarProps(); return;
+  }
+  terminarEdicion(); if (!S.objs.includes(o)) return;
+  pushHist(); eliminarObj(o);
+}
+
+/* ---------- barra de propiedades ---------- */
+function actualizarProps() {
+  const bar = $('#props'); bar.innerHTML = '';
+  const o = S.sel && S.objs.includes(S.sel) ? S.sel : null;
+  if (!S.pdf) { bar.append(el('span', 'ayuda', 'Abre un PDF para empezar.')); return; }
+  if (S.sello) { bar.append(el('span', 'ayuda', `✍️ Haz clic en el PDF donde va «${S.sello.nombre}».  (Esc para cancelar)`)); return; }
+  if (!o) {
+    const ayudas = {
+      mover: 'Selecciona y mueve lo que agregaste. Doble clic sobre un texto del PDF para editarlo.',
+      editar: 'Haz clic sobre cualquier texto del PDF para cambiarlo o borrarlo. Los campos de formulario se ven en azul: clic para escribir o marcar.',
+      texto: 'Haz clic en el PDF donde quieras escribir.',
+      tapar: 'Arrastra un rectángulo sobre lo que quieras borrar (se tapa con el color del fondo).',
+    };
+    const pa = S.paginas[S.paginaActual || 0];
+    if (S.herramienta === 'editar' && pa?.items && !pa.items.length && !pa.campos?.length)
+      bar.append(el('span', 'ayuda', '⚠️ Esta página no tiene texto editable (es una imagen o un escaneo). Usa 🧽 Borrar zona para tapar y ➕ Agregar texto para escribir encima.'));
+    else bar.append(el('span', 'ayuda', ayudas[S.herramienta]));
+    return;
+  }
+  let fotoProp = null;
+  const cambiar = (fn, inmediato) => ctrl => {
+    ctrl.addEventListener('focus', () => fotoProp = foto());
+    ctrl.addEventListener('input', () => { fn(ctrl); o.nuevo = false; pintarObj(o); recordar(o); });
+    ctrl.addEventListener('change', () => { if (fotoProp) pushHist(fotoProp); fotoProp = foto(); });
+    return ctrl;
+  };
+  const boton = (txt, title, fn, cls = '') => { const b = el('button', cls, txt); b.title = title; b.addEventListener('mousedown', e => e.preventDefault()); b.onclick = fn; return b; };
+  const etiqueta = (txt, ctrl) => { const l = el('label'); l.append(txt, ctrl); return l; };
+
+  if (o.tipo === 'check') {
+    bar.append(el('span', 'ayuda', `Casilla «${o.campo.nombre}»: ${o.valor ? 'marcada' : 'desmarcada'}. Clic sobre ella para cambiarla.`),
+      boton('↺ Restaurar original', 'Dejarla como venía', borrarSel));
+    return;
+  }
+  if (o.tipo === 'texto' && o.campo) {
+    bar.append(el('span', 'ayuda', `Campo de formulario «${o.campo.nombre}»`));
+    if (S.editando !== o) bar.append(boton('✏️ Editar', 'Editar el valor', () => editarTexto(o)));
+    bar.append(boton('🗑 Vaciar campo', 'Dejar el campo en blanco', borrarSel, 'peligro'),
+      boton('↺ Restaurar original', 'Deshace los cambios de este campo', () => { terminarEdicion(); if (!S.objs.includes(o)) return; pushHist(); eliminarObj(o); }));
+    return;
+  }
+
+  if (o.tipo === 'texto') {
+    const sf = el('select'); for (const [k, f] of Object.entries(FUENTES)) { const op = el('option', '', f.nombre); op.value = k; sf.append(op); } sf.value = o.fuente;
+    cambiar(c => o.fuente = c.value)(sf);
+    const sz = el('input'); sz.type = 'number'; sz.min = 4; sz.max = 200; sz.step = 0.5; sz.value = +o.size.toFixed(1);
+    cambiar(c => { const v = parseFloat(c.value); if (v >= 2) o.size = v; })(sz);
+    const col = el('input'); col.type = 'color'; col.value = o.color; cambiar(c => o.color = c.value)(col);
+    const bB = boton('B', 'Negrita', () => { pushHist(); o.b = !o.b; o.nuevo = false; pintarObj(o); recordar(o); bB.classList.toggle('activo', o.b); }, o.b ? 'activo' : '');
+    bB.style.fontWeight = '700';
+    const bI = boton('I', 'Cursiva', () => { pushHist(); o.i = !o.i; o.nuevo = false; pintarObj(o); recordar(o); bI.classList.toggle('activo', o.i); }, o.i ? 'activo' : '');
+    bI.style.fontStyle = 'italic';
+    bar.append(etiqueta('Letra', sf), etiqueta('Tamaño', sz), bB, bI, etiqueta('Color', col));
+    if (o.cover) {
+      const cf = el('input'); cf.type = 'color'; cf.value = o.cover.color; cambiar(c => o.cover.color = c.value)(cf);
+      bar.append(etiqueta('Fondo', cf));
+    }
+    if (S.editando !== o) bar.append(boton('✏️ Editar', 'Editar el texto (doble clic o Enter)', () => editarTexto(o)));
+    bar.append(boton('🗑 Borrar texto', 'Borrar este texto (Supr)', borrarSel, 'peligro'));
+    if (o.original != null) bar.append(boton('↺ Restaurar original', 'Deshace todos los cambios de este texto', () => { terminarEdicion(); if (!S.objs.includes(o)) return; pushHist(); eliminarObj(o); aviso('Texto original restaurado.'); }));
+  } else if (o.tipo === 'tapar') {
+    const col = el('input'); col.type = 'color'; col.value = o.color; cambiar(c => { o.color = c.value; S.ultimo.tapar = c.value; })(col);
+    bar.append(el('span', 'ayuda', 'Zona borrada'), etiqueta('Color', col), boton('🗑 Quitar', 'Quitar (Supr)', borrarSel, 'peligro'));
+  } else if (o.tipo === 'imagen') {
+    bar.append(el('span', 'ayuda', 'Firma / imagen — arrastra para mover, el círculo azul cambia el tamaño.'),
+      boton('📑 Copiar en todas las páginas', 'Pone la misma firma en el mismo lugar de cada página', () => {
+        pushHist();
+        S.paginas.forEach(p => { if (p.idx !== o.page) agregarObj({ ...o, el: null, elTapa: null, page: p.idx }); });
+        aviso(`Copiada en ${S.paginas.length - 1} páginas más.`);
+      }),
+      boton('🗑 Quitar', 'Quitar (Supr)', borrarSel, 'peligro'));
+  }
+}
+function recordar(o) { if (o.tipo === 'texto') Object.assign(S.ultimo, { fuente: o.fuente, size: +o.size.toFixed(1), color: o.color, b: o.b, i: o.i }); }
+
+/* ---------- teclado ---------- */
+document.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]')) return;
+  const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (ctrl && k === 's') { e.preventDefault(); guardarPDF(); return; }
+  if (ctrl && k === 'o') { e.preventDefault(); abrirDialogo(); return; }
+  if (e.key === 'Escape') { if (S.sello) salirSello(); else if (S.editando) terminarEdicion(); else seleccionar(null); return; }
+  if (e.target.closest('input,select,textarea,[contenteditable="true"],[contenteditable="plaintext-only"]')) return;
+  if (ctrl && k === 'z') { e.preventDefault(); e.shiftKey ? rehacer() : deshacer(); }
+  else if (ctrl && k === 'y') { e.preventDefault(); rehacer(); }
+  else if (S.sel && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); borrarSel(); }
+  else if (S.sel && e.key.startsWith('Arrow')) {
+    e.preventDefault(); const paso = (e.shiftKey ? 10 : 1) / S.escala, o = S.sel;
+    if (!e.repeat) pushHist();
+    if (e.key === 'ArrowLeft') o.x -= paso; if (e.key === 'ArrowRight') o.x += paso;
+    if (e.key === 'ArrowUp') o.y -= paso; if (e.key === 'ArrowDown') o.y += paso;
+    pintarObj(o);
+  }
+  else if (S.sel?.tipo === 'texto' && e.key === 'Enter') { e.preventDefault(); editarTexto(S.sel); }
+  else if (!ctrl && !e.altKey && S.pdf) { const h = { v: 'mover', e: 'editar', t: 'texto', b: 'tapar' }[k]; if (h) setHerramienta(h); }
+});
+
+/* ---------- arrastrar un PDF a la ventana ---------- */
+let contArr = 0;
+window.addEventListener('dragenter', e => { if (e.dataTransfer.types.includes('Files')) { contArr++; document.body.classList.add('arrastrando'); } });
+window.addEventListener('dragleave', e => { if (e.dataTransfer.types.includes('Files') && --contArr <= 0) { contArr = 0; document.body.classList.remove('arrastrando'); } });
+window.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+window.addEventListener('drop', async e => {
+  contArr = 0; document.body.classList.remove('arrastrando');
+  const f = [...(e.dataTransfer.files || [])][0]; if (!f) return;
+  e.preventDefault();
+  if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) { if (await confirmarDescartar()) { S.archivo = null; abrirBytes(await f.arrayBuffer(), f.name); } }
+  else if (f.type.startsWith('image/')) agregarFirmaLocal(f);
+});
+window.addEventListener('beforeunload', e => { if (S.sinGuardar) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ==========================================================
+   GUARDAR
+   ========================================================== */
+const aRgb = h => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+const SUSTITUTOS = { '−': '-', '‐': '-', '‑': '-', ' ': ' ', ' ': ' ', ' ': ' ' };
+
+async function generarPDF() {
+  terminarEdicion();
+  const doc = await PDFDocument.load(S.bytes, { ignoreEncryption: true });
+  const pages = doc.getPages(), fuentes = {}, imgs = new Map();
+  const fuente = async o => { const n = FUENTES[o.fuente].std[(o.b ? 2 : 0) + (o.i ? 1 : 0)]; return fuentes[n] ||= await doc.embedFont(StandardFonts[n]); };
+  const juegos = new Map();
+  const limpiar = (t, f) => {
+    if (!juegos.has(f)) juegos.set(f, new Set(f.getCharacterSet()));
+    const set = juegos.get(f);
+    return [...t.replace(/\t/g, '    ')].map(ch => set.has(ch.codePointAt(0)) ? ch : (SUSTITUTOS[ch] ?? (set.has(ch.normalize('NFD')[0].codePointAt(0)) ? ch.normalize('NFD')[0] : '?'))).join('');
+  };
+  // ancla = esquina inferior izquierda (en pantalla) convertida a coordenadas PDF; la rotación de la página se compensa
+  const ancla = (p, x, y) => { const [X, Y] = p.vp1.convertToPdfPoint(x, y); return { x: X, y: Y, rotate: degrees(p.rot) }; };
+  const rect = (pg, p, r, color) => pg.drawRectangle({ ...ancla(p, r.x, r.y + r.h), width: r.w, height: r.h, color: aRgb(color) });
+
+  // --- formularios: los campos editados se escriben en el propio formulario (sigue siendo rellenable) ---
+  const campos = S.objs.filter(o => o.campo);
+  let form = null; try { form = doc.getForm(); } catch (e) { console.warn('Formulario ilegible', e); }
+  let aplanar = false;
+  if (campos.length) {
+    const helv = await doc.embedFont(StandardFonts.Helvetica);
+    for (const o of campos) {
+      o._ok = false;
+      try {
+        if (!form) throw new Error('sin formulario');
+        if (o.tipo === 'check') { const cb = form.getCheckBox(o.campo.nombre); o.valor ? cb.check() : cb.uncheck(); }
+        else {
+          const tf = form.getTextField(o.campo.nombre);
+          let t = o.text.split('\n').map(l => limpiar(l, helv)).join('\n');
+          if (!tf.isMultiline()) t = t.replace(/\n/g, ' ');
+          const mx = tf.getMaxLength(); if (mx && t.length > mx) throw new Error('texto más largo que el campo');
+          tf.setText(t);
+        }
+        o._ok = true;
+      } catch (e) { console.warn('Campo «' + o.campo.nombre + '» se dibuja encima', e); aplanar = true; }
+    }
+  }
+  // si algo agregado queda sobre un campo, se aplana el formulario: si no, el campo taparía lo dibujado
+  const cajaDe = o => o.tipo === 'texto' ? { x: o.x, y: o.y, w: (o.el?.offsetWidth || 0) / S.escala, h: (o.el?.offsetHeight || 0) / S.escala } : o;
+  const solapa = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  if (!aplanar) aplanar = S.objs.some(o => !o.campo && [cajaDe(o), o.cover].filter(Boolean).some(r => (S.paginas[o.page].widgets || []).some(w => solapa(r, w))));
+  if (aplanar && form) {
+    try { form.flatten(); }
+    catch (e) { try { form.flatten({ updateFieldAppearances: false }); } catch (e2) { console.warn('No se pudo aplanar', e2); } }
+  }
+
+  const orden = S.objs.filter(o => !(o.campo && o._ok));
+  // 1) tapas de texto editado y zonas borradas  2) imágenes  3) texto
+  for (const o of orden) {
+    const p = S.paginas[o.page], pg = pages[o.page];
+    if (o.tipo === 'check') {
+      rect(pg, p, o.cover, '#ffffff');
+      if (o.valor) { const f = await fuente({ fuente: 'Helvetica', b: true }), s = Math.min(o.w, o.h) * 0.8; pg.drawText('X', { ...ancla(p, o.x + (o.w - f.widthOfTextAtSize('X', s)) / 2, o.y + o.h / 2 + s * 0.36), size: s, font: f, color: rgb(0, 0, 0) }); }
+      continue;
+    }
+    if (o.cover) rect(pg, p, o.cover, o.cover.color);
+    if (o.tipo === 'tapar') rect(pg, p, o, o.color);
+  }
+  for (const o of orden.filter(o => o.tipo === 'imagen')) {
+    const p = S.paginas[o.page], pg = pages[o.page];
+    let im = imgs.get(o.url);
+    if (!im) { im = /^data:image\/jpe?g/i.test(o.url) ? await doc.embedJpg(o.url) : await doc.embedPng(await aPng(o.url)); imgs.set(o.url, im); }
+    pg.drawImage(im, { ...ancla(p, o.x, o.y + o.h), width: o.w, height: o.h });
+  }
+  for (const o of orden.filter(o => o.tipo === 'texto' && o.text)) {
+    const p = S.paginas[o.page], pg = pages[o.page], f = await fuente(o);
+    o.text.split('\n').forEach((linea, n) => {
+      const t = limpiar(linea, f); if (!t.trim()) return;
+      pg.drawText(t, { ...ancla(p, o.x, o.y + BASE[o.fuente] * o.size + n * 1.2 * o.size), size: o.size, font: f, color: aRgb(o.color) });
+    });
+  }
+  return doc.save();
+}
+async function aPng(url) {
+  if (/^data:image\/png/i.test(url)) return url;
+  const im = await cargarImg(url); const c = el('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+  c.getContext('2d').drawImage(im, 0, 0); return c.toDataURL('image/png');
+}
+
+async function guardarPDF() {
+  if (!S.pdf) return;
+  terminarEdicion();
+  const b = $('#btnGuardar'); b.disabled = true; b.textContent = '⏳ Guardando…';
+  try {
+    const bytes = await generarPDF();
+    const nombre = S.nombre.replace(/\.pdf$/i, '') + '_editado.pdf';
+    const res = await entregar(bytes, nombre);
+    if (res) { S.sinGuardar = false; aviso('✅ Guardado: ' + res, 3500); }
+  } catch (e) { console.error(e); aviso('No se pudo guardar: ' + (e.message || e), 5000); }
+  b.disabled = false; b.textContent = '💾 Guardar PDF';
+}
+$('#btnGuardar').onclick = guardarPDF;
+
+async function entregar(bytes, nombre) {
+  const blob = new Blob([bytes], { type: 'application/pdf' });
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await showSaveFilePicker({ suggestedName: nombre, startIn: S.archivo || 'documents', id: 'pdfs', types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
+      const w = await h.createWritable(); await w.write(blob); await w.close(); return h.name;
+    } catch (e) { if (e.name === 'AbortError') return null; console.warn('Guardado directo no disponible, se descarga', e); }
+  }
+  const a = el('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  return nombre + ' (en Descargas)';
+}
+
+/* ==========================================================
+   FIRMAS
+   ========================================================== */
+const EXT_IMG = /\.(png|jpe?g|webp|gif)$/i;
+const soportaCarpeta = 'showDirectoryPicker' in window;
+const todasFirmas = () => [...S.firmasCarpeta, ...S.firmasLocales];
+const cargarImg = url => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+const leerURL = blob => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
+
+$('#quitarFondo').checked = localStorage.getItem('quitarFondo') !== '0';
+$('#quitarFondo').onchange = e => localStorage.setItem('quitarFondo', e.target.checked ? '1' : '0');
+
+async function iniciarFirmas() {
+  S.firmasLocales = ((await idb.get('firmasLocales').catch(() => null)) || []).map(f => ({ ...f, origen: 'local' }));
+  if (soportaCarpeta) {
+    S.carpeta = await idb.get('carpeta').catch(() => null) || null;
+    if (S.carpeta && await S.carpeta.queryPermission({ mode: 'read' }) === 'granted') await leerCarpeta();
+  }
+  pintarCarpeta(); pintarFirmas();
+}
+
+function pintarCarpeta() {
+  const c = $('#carpeta'); c.innerHTML = '';
+  const fila = el('div', 'fila');
+  if (!soportaCarpeta) {
+    c.append(el('div', '', 'Tu navegador no deja recordar carpetas (funciona en Chrome y Edge). Puedes cargar las firmas de una carpeta igual y quedan guardadas aquí.'));
+    const b = el('button', '', '📁 Cargar carpeta de firmas'); b.onclick = () => $('#inCarpeta').click(); fila.append(b);
+  } else if (!S.carpeta) {
+    c.append(el('div', '', 'Elige la carpeta donde guardas tus firmas (por ejemplo Documentos\\firmas). La app la recordará y las cargará sola cada vez.'));
+    const b = el('button', 'primario', '📁 Elegir carpeta de firmas'); b.onclick = elegirCarpeta; fila.append(b);
+  } else {
+    const n = el('div', 'nombre', '📁 ' + S.carpeta.name);
+    if (S.carpetaLista) {
+      c.append(n, el('div', '', `${S.firmasCarpeta.length} firma${S.firmasCarpeta.length === 1 ? '' : 's'} encontrada${S.firmasCarpeta.length === 1 ? '' : 's'}`));
+      const r = el('button', '', '↻ Recargar'); r.onclick = () => leerCarpeta().then(() => { pintarCarpeta(); pintarFirmas(); });
+      const ca = el('button', '', 'Cambiar'); ca.onclick = elegirCarpeta;
+      fila.append(r, ca);
+    } else {
+      c.append(n, el('div', '', 'El navegador pide confirmar el acceso a la carpeta.'));
+      const b = el('button', 'primario', '🔓 Cargar mis firmas'); b.onclick = permitirCarpeta;
+      const ca = el('button', '', 'Cambiar'); ca.onclick = elegirCarpeta;
+      fila.append(b, ca);
+    }
+  }
+  c.append(fila);
+}
+
+async function elegirCarpeta() {
+  try {
+    const h = await showDirectoryPicker({ id: 'firmas', mode: 'read', startIn: 'documents' });
+    S.carpeta = h; await idb.set('carpeta', h);
+    await leerCarpeta(); pintarCarpeta(); pintarFirmas();
+    aviso(S.firmasCarpeta.length ? `✅ ${S.firmasCarpeta.length} firmas cargadas de «${h.name}»` : `La carpeta «${h.name}» no tiene imágenes PNG/JPG todavía.`, 3500);
+  } catch (e) { if (e.name !== 'AbortError') { console.error(e); aviso('No se pudo abrir la carpeta: ' + e.message, 4000); } }
+}
+async function permitirCarpeta() {
+  try { if (await S.carpeta.requestPermission({ mode: 'read' }) === 'granted') { await leerCarpeta(); pintarCarpeta(); pintarFirmas(); } }
+  catch (e) { console.error(e); aviso('No se pudo acceder. Elige la carpeta otra vez.', 4000); }
+}
+async function leerCarpeta() {
+  const lista = [];
+  try {
+    for await (const [nombre, h] of S.carpeta.entries()) {
+      if (h.kind !== 'file' || !EXT_IMG.test(nombre)) continue;
+      const f = await h.getFile();
+      lista.push({ id: 'c:' + nombre + ':' + f.lastModified, nombre: nombre.replace(EXT_IMG, ''), url: await leerURL(f), origen: 'carpeta' });
+    }
+    S.carpetaLista = true;
+  } catch (e) { console.warn(e); S.carpetaLista = false; }
+  lista.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
+  S.firmasCarpeta = lista;
+}
+// al volver a la pestaña se vuelve a mirar la carpeta, por si agregaste firmas nuevas
+window.addEventListener('focus', async () => {
+  if (S.carpeta && S.carpetaLista && await S.carpeta.queryPermission({ mode: 'read' }) === 'granted') {
+    const antes = S.firmasCarpeta.map(f => f.id).join('|'); await leerCarpeta();
+    if (S.firmasCarpeta.map(f => f.id).join('|') !== antes) { pintarCarpeta(); pintarFirmas(); }
+  }
+});
+
+$('#inCarpeta').onchange = async e => {
+  const fs = [...e.target.files].filter(f => EXT_IMG.test(f.name)); e.target.value = '';
+  for (const f of fs) await agregarFirmaLocal(f, true);
+  pintarFirmas(); aviso(`${fs.length} firmas cargadas.`);
+};
+
+function pintarFirmas() {
+  const cont = $('#listaFirmas'); cont.innerHTML = '';
+  const seccion = (titulo, lista, borrable) => {
+    if (!lista.length) return;
+    cont.append(el('h4', '', titulo));
+    const g = el('div', 'firmas');
+    for (const f of lista) {
+      const d = el('div', 'firma' + (S.sello === f ? ' activa' : '')); d.title = 'Clic y luego clic en el PDF — o arrástrala';
+      const im = new Image(); im.src = f.url; im.alt = f.nombre;
+      d.append(im, el('span', '', f.nombre)); d.draggable = true;
+      d.onclick = () => entrarSello(f);
+      d.ondragstart = ev => { ev.dataTransfer.setData('text/firma', f.id); ev.dataTransfer.effectAllowed = 'copy'; };
+      if (borrable) {
+        const x = el('button', 'x', '×'); x.title = 'Quitar de este navegador';
+        x.onclick = async ev => { ev.stopPropagation(); S.firmasLocales = S.firmasLocales.filter(y => y !== f); await guardarLocales(); pintarFirmas(); };
+        d.append(x);
+      }
+      g.append(d);
+    }
+    cont.append(g);
+  };
+  seccion(S.carpeta ? 'De tu carpeta' : 'Carpeta', S.firmasCarpeta, false);
+  seccion('Guardadas en este navegador', S.firmasLocales, true);
+  if (!todasFirmas().length) { const g = el('div', 'firmas'); g.append(el('p', 'vacia', 'Aún no hay firmas. Pon imágenes PNG o JPG de tu firma en la carpeta, o dibuja una.')); cont.append(el('h4', '', 'Firmas'), g); }
+}
+const guardarLocales = () => idb.set('firmasLocales', S.firmasLocales.map(({ id, nombre, url }) => ({ id, nombre, url })));
+async function agregarFirmaLocal(file, silencio) {
+  const f = { id: 'l:' + Date.now() + Math.random().toString(36).slice(2, 6), nombre: file.name.replace(EXT_IMG, ''), url: await leerURL(file), origen: 'local' };
+  S.firmasLocales.push(f); await guardarLocales();
+  if (!silencio) { pintarFirmas(); entrarSello(f); }
+  return f;
+}
+$('#btnSubirFirma').onclick = () => $('#inImg').click();
+$('#inImg').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) agregarFirmaLocal(f); };
+
+/* ---------- modo «sello»: elegir firma y hacer clic donde va ---------- */
+function entrarSello(f) {
+  if (!S.pdf) { aviso('Primero abre un PDF.'); return; }
+  terminarEdicion(); seleccionar(null);
+  S.sello = f; document.body.classList.add('sello');
+  const g = $('#fantasma'); g.src = f.url; g.style.width = Math.min(180, 160 * S.escala) + 'px';
+  pintarFirmas(); actualizarProps();
+}
+function salirSello() {
+  if (!S.sello) return;
+  S.sello = null; document.body.classList.remove('sello'); $('#fantasma').style.display = 'none';
+  pintarFirmas(); actualizarProps();
+}
+document.addEventListener('pointermove', e => {
+  if (!S.sello) return;
+  const g = $('#fantasma'), sobre = e.target.closest?.('.pagina');
+  g.style.display = sobre ? 'block' : 'none'; g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
+});
+
+async function procesarFirma(f) {
+  if (f._proc) return f._proc;
+  const im = await cargarImg(f.url);
+  const esc = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
+  const w = Math.max(1, Math.round(im.naturalWidth * esc)), h = Math.max(1, Math.round(im.naturalHeight * esc));
+  const c = el('canvas'); c.width = w; c.height = h; const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(im, 0, 0, w, h);
+  const id = ctx.getImageData(0, 0, w, h), d = id.data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = (y * w + x) * 4, lum = 0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2];
+    // blanco → transparente, con borde suave para que no quede serrucho
+    if (lum > 215) d[k + 3] = 0; else if (lum > 160) d[k + 3] = Math.round(d[k + 3] * (215 - lum) / 55);
+    if (d[k + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return (f._proc = f.url);
+  ctx.putImageData(id, 0, 0);
+  const m = 4; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w - 1, x1 + m); y1 = Math.min(h - 1, y1 + m);
+  const r = el('canvas'); r.width = x1 - x0 + 1; r.height = y1 - y0 + 1;
+  r.getContext('2d').drawImage(c, x0, y0, r.width, r.height, 0, 0, r.width, r.height);
+  return (f._proc = r.toDataURL('image/png'));
+}
+
+async function colocarFirma(f, p, cx, cy) {
+  terminarEdicion();
+  const url = $('#quitarFondo').checked ? await procesarFirma(f) : f.url;
+  const im = await cargarImg(url);
+  const w = Math.min(170, p.vp1.width * 0.35), h = w * im.naturalHeight / im.naturalWidth;
+  pushHist();
+  const o = agregarObj({ tipo: 'imagen', page: p.idx, x: cx - w / 2, y: cy - h / 2, w, h, url });
+  setHerramienta('mover'); seleccionar(o);
+  aviso('Firma puesta. Arrástrala o cambia su tamaño con el círculo azul.');
+}
+
+/* ---------- dibujar firma ---------- */
+const pad = $('#pad'); let tinta = '#111827', trazos = false;
+function prepararPad() {
+  const dpr = window.devicePixelRatio || 1, r = pad.getBoundingClientRect();
+  pad.width = Math.round(r.width * dpr); pad.height = Math.round(r.height * dpr);
+  const c = pad.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.lineCap = c.lineJoin = 'round'; trazos = false;
+}
+$('#btnDibujar').onclick = () => {
+  const lbl = $('#padEnCarpetaL');
+  lbl.style.display = soportaCarpeta && S.carpeta ? '' : 'none';
+  $('#padNombre').value = 'Mi firma ' + (todasFirmas().length + 1);
+  $('#dlgFirma').showModal(); prepararPad();
+};
+document.querySelectorAll('.tinta').forEach(b => b.onclick = () => { tinta = b.dataset.c; document.querySelectorAll('.tinta').forEach(x => x.classList.toggle('activo', x === b)); });
+$('#padLimpiar').onclick = prepararPad;
+$('#padCancelar').onclick = () => $('#dlgFirma').close();
+{
+  let ult = null, med = null;
+  pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); const r = pad.getBoundingClientRect(); ult = med = { x: e.clientX - r.left, y: e.clientY - r.top }; });
+  pad.addEventListener('pointermove', e => {
+    if (!ult) return;
+    const r = pad.getBoundingClientRect(), q = { x: e.clientX - r.left, y: e.clientY - r.top }, c = pad.getContext('2d');
+    const presion = e.pressure && e.pointerType === 'pen' ? 0.5 + e.pressure : 1;
+    const m = { x: (ult.x + q.x) / 2, y: (ult.y + q.y) / 2 };
+    c.strokeStyle = tinta; c.lineWidth = +$('#padGrosor').value * presion;
+    c.beginPath(); c.moveTo(med.x, med.y); c.quadraticCurveTo(ult.x, ult.y, m.x, m.y); c.stroke();
+    ult = q; med = m; trazos = true;
+  });
+  const fin = () => { ult = med = null; };
+  pad.addEventListener('pointerup', fin); pad.addEventListener('pointercancel', fin);
+}
+$('#padUsar').onclick = async () => {
+  if (!trazos) { aviso('Dibuja tu firma primero.'); return; }
+  const tmp = { url: pad.toDataURL('image/png') };
+  const url = await procesarFirma(tmp);
+  const nombre = ($('#padNombre').value.trim() || 'Mi firma').replace(/[\\/:*?"<>|]/g, '-');
+  $('#dlgFirma').close();
+  let f = null;
+  if (soportaCarpeta && S.carpeta && $('#padEnCarpeta').checked) {
+    try {
+      if (await S.carpeta.queryPermission({ mode: 'readwrite' }) !== 'granted' && await S.carpeta.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('sin permiso');
+      let archivo = nombre + '.png', n = 2;
+      while (await S.carpeta.getFileHandle(archivo).then(() => true, () => false)) archivo = `${nombre} (${n++}).png`;
+      const fh = await S.carpeta.getFileHandle(archivo, { create: true }), w = await fh.createWritable();
+      await w.write(await (await fetch(url)).blob()); await w.close();
+      await leerCarpeta(); pintarCarpeta();
+      f = S.firmasCarpeta.find(x => x.nombre + '.png' === archivo);
+      aviso(`✅ Guardada en tu carpeta como «${archivo}»`);
+    } catch (e) { console.warn(e); aviso('No se pudo escribir en la carpeta; la guardé en este navegador.', 3500); }
+  }
+  if (!f) { f = { id: 'l:' + Date.now(), nombre, url, origen: 'local' }; S.firmasLocales.push(f); await guardarLocales(); }
+  pintarFirmas(); entrarSello(f);
+};
+
+/* ---------- inicio ---------- */
+setHerramienta('mover');
+iniciarFirmas();
+window.app = { S, abrirBytes, generarPDF, colocarFirma, editarOriginal, entrarSello, terminarEdicion };
+</script>
+</body>
+</html>
