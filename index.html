@@ -12,14 +12,14 @@
   --acento:#2563eb; --acento-s:#e0eaff; --peligro:#d92d20; --ok:#12805c;
   --ui:1; /* tamaño de la interfaz (botones, menús, panel de firmas); no toca el PDF */
 }
-header,#props,aside#lado,dialog{zoom:var(--ui)}
+header,#pestanas,#props,aside#lado,dialog{zoom:var(--ui)}
 #aviso{font-size:calc(14px * var(--ui))}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{
   font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--txt); background:var(--fondo);
-  display:grid; grid-template-rows:auto auto 1fr; grid-template-columns:1fr calc(290px * var(--ui));
-  grid-template-areas:"top top" "props props" "visor lado"; overflow:hidden;
+  display:grid; grid-template-rows:auto auto auto 1fr; grid-template-columns:1fr calc(290px * var(--ui));
+  grid-template-areas:"top top" "tabs tabs" "props props" "visor lado"; overflow:hidden;
 }
 button,select,input{font:inherit;color:inherit}
 button{
@@ -44,6 +44,38 @@ header{grid-area:top;display:flex;gap:6px;align-items:center;padding:8px 12px;ba
 #zNivel{min-width:46px;text-align:center;color:var(--sutil);font-variant-numeric:tabular-nums}
 #pagInfo{color:var(--sutil);margin-left:4px}
 #docNombre{margin-left:auto;color:var(--sutil);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* pestañas: un documento por pestaña */
+#pestanas{grid-area:tabs;display:flex;align-items:flex-end;background:#eef1f6;border-bottom:1px solid var(--borde);min-width:0}
+#pestanas[hidden]{display:none}
+#tabsLista{display:flex;gap:2px;overflow-x:auto;flex:1;min-width:0;padding:5px 6px 0;scrollbar-width:thin}
+.tab{display:flex;align-items:center;gap:5px;padding:5px 6px 6px 11px;border:1px solid transparent;border-bottom:0;border-radius:9px 9px 0 0;cursor:pointer;max-width:220px;flex:none;color:var(--sutil);user-select:none;position:relative;top:1px}
+.tab:hover{background:#e1e6ee}
+.tab.activa{background:#f8f9fc;border-color:var(--borde);color:var(--txt);font-weight:600}
+.tab .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab .punto{color:var(--acento);font-size:10px;display:none}
+.tab.sucia .punto{display:inline}
+.tab .cerrar{border:0;background:none;padding:0 5px;border-radius:5px;line-height:1.3;font-size:15px;color:var(--sutil)}
+.tab .cerrar:hover{background:#d5dbe5;color:var(--peligro)}
+.tab.sobre{box-shadow:inset 3px 0 0 var(--acento)}
+.tabs-fin{display:flex;gap:6px;align-items:center;padding:4px 8px 5px;flex:none}
+.tabs-fin button{padding:4px 9px}
+.separador{align-self:center;font-weight:600;color:#1847b8;background:var(--acento-s);border:1px solid #c5d5fb;border-radius:999px;padding:4px 16px;margin-top:10px;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+#dlgDocs{width:min(780px,94vw)}
+.docs-barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.docs-barra input[type=search]{flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--borde);border-radius:8px}
+.docs-lista{max-height:52vh;overflow:auto;border:1px solid var(--borde);border-radius:10px;margin-top:10px;background:#fff}
+.doc-fila{display:flex;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid #eef0f4}
+.doc-fila:last-child{border-bottom:0}
+.doc-fila:hover{background:#f6f8fb}
+.doc-fila .nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.doc-fila .nom:hover{text-decoration:underline}
+.doc-fila.activa .nom{font-weight:700;color:#1847b8}
+.doc-fila .meta{color:var(--sutil);font-size:12.5px;white-space:nowrap}
+.doc-fila button.mini{padding:2px 7px;font-size:12.5px}
+.docs-lista .vacia{padding:14px}
+.docs-acc{display:flex;gap:8px;flex-wrap:wrap}
 
 #props{grid-area:props;display:flex;gap:8px;align-items:center;padding:6px 12px;min-height:44px;background:#f8f9fc;border-bottom:1px solid var(--borde);flex-wrap:wrap}
 #props .ayuda{color:var(--sutil)}
@@ -140,7 +172,7 @@ dialog .botones{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;fl
 #aviso[popover]{inset:auto;left:50%;bottom:22px;margin:0;border:0;overflow:visible}
 
 @media (max-width:820px){
-  body{grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto;grid-template-areas:"top" "props" "visor" "lado"}
+  body{grid-template-columns:1fr;grid-template-rows:auto auto auto 1fr auto;grid-template-areas:"top" "tabs" "props" "visor" "lado"}
   aside#lado{border-left:0;border-top:1px solid var(--borde);max-height:34vh}
   .firmas{grid-template-columns:repeat(4,1fr)}
   #docNombre{display:none}
@@ -223,7 +255,7 @@ dialog .botones{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;fl
 
 <header>
   <span class="logo"><svg class="gata" viewBox="0 0 200 200"><use href="#gata"/></svg>Mirai PDF</span>
-  <button id="btnAbrir" title="Abrir un PDF (Ctrl+O)">📂 Abrir</button>
+  <button id="btnAbrir" title="Abrir uno o varios PDF (Ctrl+O)">📂 Abrir</button>
   <button id="btnGuardar" class="primario" title="Guardar el PDF editado (Ctrl+S)" disabled>💾 Guardar PDF</button>
   <span class="sep"></span>
   <div class="grupo" id="herramientas">
@@ -252,6 +284,14 @@ dialog .botones{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;fl
   <span id="docNombre"></span>
 </header>
 
+<nav id="pestanas" hidden>
+  <div id="tabsLista"></div>
+  <div class="tabs-fin">
+    <button id="btnMas" class="icono" title="Abrir más PDF">＋</button>
+    <button id="btnDocs" title="Ver todos los documentos abiertos: unir, separar, guardar o cerrar varios a la vez">🗂 Documentos</button>
+  </div>
+</nav>
+
 <div id="props"></div>
 
 <main id="visor">
@@ -260,9 +300,10 @@ dialog .botones{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;fl
       <svg class="gata-grande" viewBox="0 0 200 200" role="img" aria-label="Mirai, la gata"><use href="#gata"/></svg>
       <div class="nombre-app">Mirai PDF</div>
       <h1>Abre un PDF para empezar</h1>
-      <p>Arrástralo aquí o usa el botón. Todo se procesa en tu computador: el archivo no se sube a ningún sitio.</p>
+      <p>Arrástralos aquí o usa el botón. Puedes abrir <b>varios a la vez</b>: cada uno en su pestaña o todos unidos en uno. Todo se procesa en tu computador: nada se sube a ningún sitio.</p>
       <button class="primario" id="btnAbrir2">📂 Abrir PDF</button>
       <ul>
+        <li><b>Varios PDF:</b> trabájalos por separado o como uno solo, y guárdalos juntos o cada uno aparte.</li>
         <li><b>Editar texto:</b> clic sobre cualquier texto para cambiarlo o borrarlo.</li>
         <li><b>Agregar texto:</b> clic donde quieras escribir.</li>
         <li><b>Firmar:</b> elige tu firma a la derecha y haz clic donde va.</li>
@@ -287,7 +328,7 @@ dialog .botones{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;fl
 <img id="fantasma" alt="">
 <div id="aviso" popover="manual"></div>
 
-<input type="file" id="inPdf" accept="application/pdf,.pdf" hidden>
+<input type="file" id="inPdf" accept="application/pdf,.pdf" multiple hidden>
 <input type="file" id="inImg" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
 <input type="file" id="inCarpeta" webkitdirectory multiple hidden>
 <input type="file" id="inTabla" accept=".xlsx,.xlsm,.xls,.ods,.csv" hidden>
@@ -327,6 +368,25 @@ dialog .botones{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;fl
 </dialog>
 <input type="file" id="inOtroPdf" accept="application/pdf,.pdf" hidden>
 
+<dialog id="dlgDocs">
+  <h2>🗂 Documentos abiertos</h2>
+  <div class="docs-barra">
+    <label><input type="checkbox" id="docsTodos"> Marcar todos</label>
+    <input type="search" id="docsBuscar" placeholder="🔍 Buscar por nombre…">
+  </div>
+  <div id="docsLista" class="docs-lista"></div>
+  <p class="nota" id="docsInfo"></p>
+  <div class="botones" style="justify-content:space-between">
+    <div class="docs-acc">
+      <button id="docsUnir" title="Juntar los marcados en un solo documento (podrás guardarlo entero o separado)">📚 Unir</button>
+      <button id="docsGuardarSep" title="Guardar cada documento marcado en su propio PDF">💾 Guardar cada uno</button>
+      <button id="docsGuardarUno" title="Guardar los marcados juntos en un solo PDF">📕 Guardar en un PDF</button>
+      <button id="docsCerrar" class="peligro">✖ Cerrar</button>
+    </div>
+    <button id="docsListo" class="primario">Listo</button>
+  </div>
+</dialog>
+
 <dialog id="dlg">
   <h2 id="dlgTitulo"></h2>
   <div id="dlgTexto"></div>
@@ -336,7 +396,7 @@ dialog .botones{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;fl
 <script type="module">
 import * as pdfjsLib from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
-const { PDFDocument, StandardFonts, rgb, degrees } = PDFLib;
+const { PDFDocument, StandardFonts, rgb, degrees, PDFName, PDFDict, PDFRef, PDFHexString } = PDFLib;
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -346,6 +406,8 @@ const S = {
   bytes: null, nombre: 'documento.pdf', archivo: null, pdf: null, paginas: [],
   escala: 1, objs: [], sel: null, editando: null, herramienta: 'mover',
   hist: [], fut: [], sello: null, sinGuardar: false, sigId: 1,
+  // documento unido: partes = archivos que lo forman; origen[i] = parte de la página i
+  partes: [], origen: [], sucio: false,
   ultimo: { fuente: 'Helvetica', size: 12, color: '#000000', b: false, i: false },
   carpeta: null, firmasCarpeta: [], firmasLocales: [],
 };
@@ -400,25 +462,159 @@ const idb = (() => {
 })();
 
 /* ==========================================================
-   ABRIR PDF
+   ABRIR PDF (uno o muchos)
    ========================================================== */
+const DOCS = []; // pestañas abiertas; solo la activa está cargada en pdf.js
+let activo = null, sigTab = 1, cambiando = false, trabajando = false;
+const esPdfArchivo = f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name);
+const pareceePdf = b => { for (let i = 0, n = Math.min(b.length, 1024) - 4; i < n; i++) if (b[i] === 0x25 && b[i + 1] === 0x50 && b[i + 2] === 0x44 && b[i + 3] === 0x46) return true; return false; };
+const progreso = msg => aviso(msg, 60000);
+const respirar = () => new Promise(r => setTimeout(r));
+
 async function abrirDialogo() {
-  if (!(await confirmarDescartar())) return;
   if (window.showOpenFilePicker) {
     try {
-      const [h] = await showOpenFilePicker({ id: 'pdfs', types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
-      const f = await h.getFile(); S.archivo = h;
-      return abrirBytes(await f.arrayBuffer(), f.name);
+      const hs = await showOpenFilePicker({ id: 'pdfs', multiple: true, types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
+      const items = []; for (const h of hs) items.push({ file: await h.getFile(), handle: h });
+      return abrirArchivos(items);
     } catch (e) { if (e.name === 'AbortError') return; }
   }
   $('#inPdf').click();
 }
-$('#inPdf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { S.archivo = null; abrirBytes(await f.arrayBuffer(), f.name); } };
-$('#btnAbrir').onclick = abrirDialogo; $('#btnAbrir2').onclick = abrirDialogo;
+$('#inPdf').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) abrirArchivos(fs.map(file => ({ file }))); };
+$('#btnAbrir').onclick = abrirDialogo; $('#btnAbrir2').onclick = abrirDialogo; $('#btnMas').onclick = abrirDialogo;
 
-async function confirmarDescartar() {
-  if (!S.sinGuardar) return true;
-  return (await preguntar('Hay cambios sin guardar', 'Si abres otro PDF se perderán los cambios del actual.', [['Cancelar', false], ['Descartar cambios', true, 'peligro']])) === true;
+// items: [{file, handle?}]. Con varios, pregunta si van en pestañas, unidos, o al final del actual
+async function abrirArchivos(items) {
+  items = items.filter(it => esPdfArchivo(it.file));
+  if (!items.length) { aviso('Eso no es un PDF.'); return; }
+  if (trabajando) { aviso('Espera a que termine lo anterior…'); return; }
+  let modo = 'tabs';
+  if (items.length > 1) {
+    const ops = [['Cancelar', null], ['🗂 Cada uno en su pestaña', 'tabs']];
+    if (activo) ops.push(['➕ Agregarlos al final del actual', 'agregar']);
+    ops.push(['📚 Unirlos en un solo documento', 'unir', 'primario']);
+    modo = await preguntar(`📂 Abriste ${items.length} PDF`, 'Puedes tenerlos separados, cada uno en su pestaña, o juntarlos y trabajarlos como uno solo. Al guardar eliges: todo en un PDF o cada uno por separado.', ops);
+    if (!modo) return;
+  }
+  trabajando = true;
+  try {
+    const lista = [], malos = [];
+    for (const [k, it] of items.entries()) {
+      if (items.length > 3) progreso(`Leyendo ${k + 1} de ${items.length}…`);
+      try {
+        const bytes = new Uint8Array(await it.file.arrayBuffer());
+        if (pareceePdf(bytes)) lista.push({ nombre: it.file.name, bytes, archivo: it.handle || null }); else malos.push(it.file.name);
+      } catch { malos.push(it.file.name); }
+    }
+    if (!lista.length) { aviso('No se pudo leer ningún PDF.', 4000); return; }
+    let primera = null, msg = '';
+    if (modo === 'agregar') { trabajando = false; return await agregarAlActual(lista, malos); }
+    if (modo === 'unir' && lista.length > 1) {
+      const r = await unirDocs(lista, (k, n) => progreso(`Uniendo ${k + 1} de ${n}…`));
+      const n = lista.length - r.omitidos.length;
+      if (r.origen.length) primera = nuevaPestana({ nombre: `${n} PDF unidos`, bytes: r.bytes, partes: r.partes, origen: r.origen, fijo: true });
+      r.omitidos.forEach(x => { const t = nuevaPestana(x); primera ||= t; });
+      msg = `✅ ${n} PDF unidos en un documento de ${r.origen.length} páginas.`;
+      if (r.omitidos.length) msg += ` ${r.omitidos.length} protegido(s) con contraseña se abrieron aparte.`;
+    } else {
+      lista.forEach(x => { const t = nuevaPestana(x); primera ||= t; });
+      if (lista.length > 1) msg = `✅ ${lista.length} PDF abiertos, cada uno en su pestaña.`;
+    }
+    if (malos.length) msg += ` No se pudieron leer: ${malos.join(', ')}.`;
+    pintarPestanas();
+    trabajando = false;
+    await activarAlguna(primera);
+    if (msg) aviso(msg.trim(), 5000);
+  } catch (e) { console.error(e); aviso('No se pudo abrir: ' + (e.message || e), 5000); }
+  finally { trabajando = false; }
+}
+
+/* ----- unir y separar con pdf-lib ----- */
+async function cargarParaUnir(bytes) {
+  try { const d = await PDFDocument.load(bytes, { ignoreEncryption: true }); return d.isEncrypted ? null : d; } catch { return null; }
+}
+// copia páginas de src a dest y registra sus campos de formulario, para que sigan siendo rellenables.
+// Si un campo se llama igual que otro ya existente (p. ej. el mismo formulario dos veces), se renombra «_2».
+async function copiarPaginas(dest, src, idxs) {
+  const copias = await dest.copyPages(src, idxs);
+  const ctx = dest.context, raices = new Map();
+  for (const pg of copias) {
+    const an = pg.node.Annots(); if (!an) continue;
+    for (let i = 0; i < an.size(); i++) {
+      let ref = an.get(i); if (!(ref instanceof PDFRef)) continue;
+      let d = ctx.lookup(ref);
+      if (!(d instanceof PDFDict) || String(d.get(PDFName.of('Subtype'))) !== '/Widget') continue;
+      for (let g = 0; g < 30; g++) { const par = d.get(PDFName.of('Parent')); if (!(par instanceof PDFRef)) break; const pd = ctx.lookup(par); if (!(pd instanceof PDFDict)) break; ref = par; d = pd; }
+      raices.set(String(ref), ref);
+    }
+  }
+  if (!raices.size) return copias;
+  try {
+    const acro = dest.getForm().acroForm, nombres = new Set();
+    for (const [f] of acro.getFields()) { const n = f.getPartialName(); if (n) nombres.add(n); }
+    const sa = src.catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict), da = sa?.get(PDFName.of('DA'));
+    if (da && !(da instanceof PDFRef) && !acro.dict.has(PDFName.of('DA'))) acro.dict.set(PDFName.of('DA'), da);
+    for (const ref of raices.values()) {
+      const d = ctx.lookup(ref, PDFDict), T = d.get(PDFName.of('T'));
+      if (T?.decodeText) {
+        const base = T.decodeText(); let n = base, k = 2;
+        while (nombres.has(n)) n = `${base}_${k++}`;
+        if (n !== base) d.set(PDFName.of('T'), PDFHexString.fromText(n));
+        nombres.add(n);
+      }
+      acro.addField(ref);
+    }
+  } catch (e) { console.warn('Campos de formulario al copiar páginas', e); }
+  return copias;
+}
+// lista: [{nombre, bytes, partes?, origen?}] → un solo PDF que recuerda de qué archivo es cada página
+async function unirDocs(lista, prog) {
+  const dest = await PDFDocument.create();
+  const partes = [], origen = [], omitidos = [];
+  for (const [k, it] of lista.entries()) {
+    prog?.(k, lista.length); await respirar();
+    const src = await cargarParaUnir(it.bytes);
+    if (!src) { omitidos.push(it); continue; }
+    const n = src.getPageCount(), base = partes.length;
+    const subP = it.partes?.length ? it.partes : [{ nombre: it.nombre }];
+    const subO = it.origen?.length === n ? it.origen : Array(n).fill(0);
+    subP.forEach(p => partes.push({ nombre: p.nombre }));
+    (await copiarPaginas(dest, src, src.getPageIndices())).forEach(pg => dest.addPage(pg));
+    subO.forEach(v => origen.push(base + v));
+  }
+  return { bytes: new Uint8Array(await dest.save()), partes, origen, omitidos };
+}
+// el inverso: un PDF por cada parte, en el orden en que aparecen
+async function dividir(bytes, partes, origen) {
+  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const grupos = new Map();
+  origen.forEach((v, i) => { if (!grupos.has(v)) grupos.set(v, []); grupos.get(v).push(i); });
+  const out = [];
+  for (const [v, idxs] of grupos) {
+    progreso(`Separando ${out.length + 1} de ${grupos.size}…`); await respirar();
+    const d = await PDFDocument.create();
+    (await copiarPaginas(d, src, idxs)).forEach(pg => d.addPage(pg));
+    out.push({ nombre: partes[v]?.nombre || `parte ${out.length + 1}.pdf`, bytes: new Uint8Array(await d.save()) });
+  }
+  return out;
+}
+async function agregarAlActual(lista, malos = []) {
+  const omit = []; let n = 0;
+  await cambiarPaginas(async doc => {
+    const partes = S.partes.map(p => ({ ...p })), origen = S.origen.slice();
+    for (const [k, it] of lista.entries()) {
+      progreso(`Agregando ${k + 1} de ${lista.length}…`); await respirar();
+      const src = await cargarParaUnir(it.bytes);
+      if (!src) { omit.push(it); continue; }
+      const cs = await copiarPaginas(doc, src, src.getPageIndices());
+      cs.forEach(pg => doc.addPage(pg));
+      const pi = partes.push({ nombre: it.nombre }) - 1; cs.forEach(() => origen.push(pi)); n++;
+    }
+    return n ? { mapa: i => i, origen, partes } : null;
+  }, () => `${n} PDF agregado${n === 1 ? '' : 's'} al final.` + (omit.length ? ` ${omit.length} protegido(s) se abrieron en otra pestaña.` : '') + (malos.length ? ` No se pudieron leer: ${malos.join(', ')}.` : ''), S.paginas.length);
+  if (omit.length) { omit.forEach(x => nuevaPestana(x)); pintarPestanas(); }
+  if (!n) aviso(omit.length ? 'Estaban protegidos con contraseña: se abrieron en otra pestaña.' : 'No se pudo agregar ningún PDF.', 4000);
 }
 
 async function cargarPdf(bytes) {
@@ -437,34 +633,37 @@ async function montar(bytes, pdf, objs) {
   $('#vacio').style.display = 'none'; $('#btnGuardar').disabled = false;
   observador.disconnect();
   const cont = $('#paginas'); cont.innerHTML = ''; S.paginas = [];
-  for (let i = 1; i <= pdf.numPages; i++) {
-    const page = await pdf.getPage(i);
-    const p = { idx: i - 1, page, vp1: page.getViewport({ scale: 1 }), rot: page.rotate % 360, items: null, txs: [] };
+  // todas las páginas se piden a la vez (mucho más rápido con PDF grandes); se pintan solo las visibles
+  const pages = await Promise.all(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1)));
+  if (S.origen.length !== pages.length) S.origen = Array(pages.length).fill(0);
+  const multi = S.partes.length > 1, frag = document.createDocumentFragment();
+  pages.forEach((page, i) => {
+    // en un documento unido, un rótulo marca dónde empieza cada archivo
+    if (multi && (i === 0 || S.origen[i] !== S.origen[i - 1])) {
+      const s = el('div', 'separador', '📄 ' + (S.partes[S.origen[i]]?.nombre || '')); s.title = s.textContent; frag.append(s);
+    }
+    const p = { idx: i, page, vp1: page.getViewport({ scale: 1 }), rot: page.rotate % 360, items: null, txs: [] };
     p.el = el('div', 'pagina'); p.el.dataset.i = p.idx;
     p.canvas = el('canvas'); p.capa = el('div', 'capa');
-    p.el.append(p.canvas, p.capa, el('div', 'num', `Página ${i}`));
-    cont.append(p.el); S.paginas.push(p);
-    prepararCapa(p); observador.observe(p.el);
-  }
+    p.el.append(p.canvas, p.capa, el('div', 'num', `Página ${i + 1}`));
+    frag.append(p.el); S.paginas.push(p);
+    prepararCapa(p);
+  });
+  cont.append(frag);
+  S.paginas.forEach(p => observador.observe(p.el));
   S.objs = objs.map(o => ({ ...o, cover: o.cover ? { ...o.cover } : undefined }));
   S.objs.forEach(crearEl);
 }
 async function abrirBytes(buf, nombre) {
-  const bytes = new Uint8Array(buf), pdf = await cargarPdf(bytes);
-  if (!pdf) return;
-  Object.assign(S, { nombre: nombre || 'documento.pdf', hist: [], fut: [], sinGuardar: false });
-  $('#docNombre').textContent = S.nombre; $('#docNombre').title = S.nombre;
-  await montar(bytes, pdf, []);
-  const z = localStorage.getItem('zoomPDF');
-  setEscala(z && z !== 'ancho' ? +z : z === 'ancho' ? anchoAjustado() : Math.min(1.6, Math.max(0.5, anchoAjustado())), false);
-  $('#visor').scrollTop = 0;
-  actualizarBotones(); actualizarProps(); actualizarPagina();
+  const t = nuevaPestana({ nombre: nombre || 'documento.pdf', bytes: new Uint8Array(buf) });
+  pintarPestanas(); return activar(t);
 }
 // tras borrar/agregar páginas: mismo documento, mismas ediciones, mismo zoom
-async function recargarDoc(bytes, objs, irA) {
+async function recargarDoc(bytes, objs, irA, info) {
   terminarEdicion();
   const pdf = await cargarPdf(bytes); if (!pdf) return false;
   const top = $('#visor').scrollTop;
+  if (info?.origen) { S.partes = info.partes; S.origen = info.origen; }
   await montar(bytes, pdf, objs);
   setEscala(S.escala, false);
   if (irA != null && S.paginas[irA]) S.paginas[irA].el.scrollIntoView({ block: 'start' }); else $('#visor').scrollTop = top;
@@ -602,7 +801,10 @@ function actualizarPagina() {
   let act = 0;
   S.paginas.forEach(p => { const b = p.el.getBoundingClientRect(); if (b.top <= cy) act = p.idx; });
   S.paginaActual = act;
+  const parte = S.partes.length > 1 && S.paginas.length ? S.partes[S.origen[act]]?.nombre : '';
   $('#pagInfo').textContent = S.paginas.length ? `Pág. ${act + 1} / ${S.paginas.length}` : '';
+  $('#docNombre').textContent = parte ? '📄 ' + parte : (activo ? S.nombre : '');
+  $('#docNombre').title = $('#docNombre').textContent;
 }
 $('#visor').addEventListener('scroll', () => { const a = S.paginaActual; actualizarPagina(); if (a !== S.paginaActual && !S.sel) actualizarProps(); }, { passive: true });
 
@@ -651,16 +853,17 @@ const foto = () => S.objs.map(({ el, elTapa, ...r }) => ({ ...r, cover: r.cover 
 function pushHist(f = foto()) { S.hist.push(f); if (S.hist.length > 150) S.hist.shift(); S.fut = []; marcarCambio(); }
 // una entrada del historial es la lista de objetos, o {doc:true, bytes, objs} si cambiaron las páginas
 async function restaurar(f) {
-  if (f.doc) { await recargarDoc(f.bytes, f.objs); if ($('#dlgPaginas').open) pintarMiniaturas(); return; }
+  if (f.doc) { await recargarDoc(f.bytes, f.objs, null, f); if ($('#dlgPaginas').open) pintarMiniaturas(); return; }
   S.objs.forEach(quitarDom); S.objs = f.map(o => ({ ...o, cover: o.cover ? { ...o.cover } : undefined }));
   S.objs.forEach(crearEl); S.sel = null; S.editando = null; actualizarProps(); marcarCambio();
 }
-const estadoActual = como => como.doc ? { doc: true, bytes: S.bytes, objs: foto() } : foto();
+const estadoDoc = () => ({ doc: true, bytes: S.bytes, objs: foto(), partes: S.partes, origen: S.origen });
+const estadoActual = como => como.doc ? estadoDoc() : foto();
 let ocupado = false;
 async function deshacer() { terminarEdicion(); if (!S.hist.length || ocupado) return; ocupado = true; const e = S.hist.pop(); S.fut.push(estadoActual(e)); await restaurar(e); ocupado = false; }
 async function rehacer() { terminarEdicion(); if (!S.fut.length || ocupado) return; ocupado = true; const e = S.fut.pop(); S.hist.push(estadoActual(e)); await restaurar(e); ocupado = false; }
 $('#btnDeshacer').onclick = deshacer; $('#btnRehacer').onclick = rehacer;
-function marcarCambio() { S.sinGuardar = S.objs.length > 0 || S.hist.length > 0; actualizarBotones(); }
+function marcarCambio() { S.sinGuardar = !!S.sucio || S.objs.length > 0 || S.hist.length > 0; actualizarBotones(); refrescarTab(); }
 function actualizarBotones() { $('#btnDeshacer').disabled = !S.hist.length; $('#btnRehacer').disabled = !S.fut.length; }
 
 /* ---------- objetos: DOM ---------- */
@@ -1015,9 +1218,10 @@ window.addEventListener('dragleave', e => { if (e.dataTransfer.types.includes('F
 window.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
 window.addEventListener('drop', async e => {
   contArr = 0; document.body.classList.remove('arrastrando');
-  const f = [...(e.dataTransfer.files || [])][0]; if (!f) return;
+  const todos = [...(e.dataTransfer.files || [])], f = todos[0]; if (!f) return;
   e.preventDefault();
-  if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) { if (await confirmarDescartar()) { S.archivo = null; abrirBytes(await f.arrayBuffer(), f.name); } }
+  const pdfs = todos.filter(esPdfArchivo);
+  if (pdfs.length) abrirArchivos(pdfs.map(file => ({ file })));
   else if (/\.(xlsx|xlsm|xls|ods|csv)$/i.test(f.name)) importarArchivoTabla(f);
   else if (f.type.startsWith('image/')) {
     const imgs = [...e.dataTransfer.files].filter(x => x.type.startsWith('image/'));
@@ -1026,7 +1230,7 @@ window.addEventListener('drop', async e => {
     insertarArchivosImagen(imgs, p ? { p, ...punto(p, e) } : null); // soltada sobre la página: va justo ahí
   }
 });
-window.addEventListener('beforeunload', e => { if (S.sinGuardar) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (S.sinGuardar || DOCS.some(t => t !== activo && t.sinGuardar)) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ==========================================================
    GUARDAR
@@ -1129,17 +1333,56 @@ async function aPng(url) {
   c.getContext('2d').drawImage(im, 0, 0); return c.toDataURL('image/png');
 }
 
+// nombre al guardar: «x_editado.pdf», salvo que el nombre lo haya puesto el usuario (o sea un documento unido)
+const nombreSalida = (nombre, fijo) => nombre.replace(/\.pdf$/i, '') + (fijo ? '' : '_editado') + '.pdf';
 async function guardarPDF() {
-  if (!S.pdf) return;
+  if (!S.pdf || trabajando) return;
   terminarEdicion();
-  const b = $('#btnGuardar'); b.disabled = true; b.textContent = '⏳ Guardando…';
+  // documento unido: se puede guardar entero o un PDF por cada archivo que lo forma
+  const nP = new Set(S.origen).size;
+  let modo = 'uno';
+  if (nP > 1) {
+    modo = await preguntar('💾 Guardar', `Este documento junta ${nP} PDF. ¿Cómo quieres guardarlo?`,
+      [['Cancelar', null], [`📑 Cada uno por separado (${nP} archivos)`, 'sep'], ['📕 Todo en un solo PDF', 'uno', 'primario']]);
+    if (!modo) return;
+  }
+  const b = $('#btnGuardar'); b.disabled = true; b.textContent = '⏳ Guardando…'; trabajando = true;
   try {
     const bytes = await generarPDF();
-    const nombre = S.nombre.replace(/\.pdf$/i, '') + '_editado.pdf';
-    const res = await entregar(bytes, nombre);
-    if (res) { S.sinGuardar = false; aviso('✅ Guardado: ' + res, 3500); }
+    const res = modo === 'uno' ? await entregar(bytes, nombreSalida(S.nombre, activo?.fijo))
+      : await guardarVarios((await dividir(bytes, S.partes, S.origen)).map(x => ({ nombre: nombreSalida(x.nombre), bytes: x.bytes })));
+    if (res) { S.sinGuardar = false; S.sucio = false; refrescarTab(); aviso('✅ Guardado: ' + res, 4000); }
   } catch (e) { console.error(e); aviso('No se pudo guardar: ' + (e.message || e), 5000); }
-  b.disabled = false; b.textContent = '💾 Guardar PDF';
+  trabajando = false; b.disabled = false; b.textContent = '💾 Guardar PDF';
+}
+// varios archivos: se elige una carpeta una sola vez (o, si el navegador no puede, se descargan)
+async function guardarVarios(lista) {
+  if (lista.length === 1) return entregar(lista[0].bytes, lista[0].nombre);
+  const limpio = n => n.replace(/[\\/:*?"<>|]+/g, '_');
+  if (window.showDirectoryPicker) {
+    let dir = null;
+    try { dir = await showDirectoryPicker({ id: 'guardarPdfs', mode: 'readwrite', startIn: 'documents' }); }
+    catch (e) { if (e.name === 'AbortError') return null; console.warn('Sin carpeta, se descarga', e); }
+    if (dir) {
+      const usados = new Set(), existe = async n => { try { await dir.getFileHandle(n); return true; } catch { return false; } };
+      for (const [k, it] of lista.entries()) {
+        progreso(`Guardando ${k + 1} de ${lista.length}…`);
+        const base = limpio(it.nombre).replace(/\.pdf$/i, ''); let n = base + '.pdf', c = 2;
+        while (usados.has(n.toLowerCase()) || await existe(n)) n = `${base} (${c++}).pdf`; // nunca sobrescribe
+        usados.add(n.toLowerCase());
+        const w = await (await dir.getFileHandle(n, { create: true })).createWritable();
+        await w.write(new Blob([it.bytes], { type: 'application/pdf' })); await w.close();
+      }
+      return `${lista.length} archivos en la carpeta «${dir.name}»`;
+    }
+  }
+  for (const [k, it] of lista.entries()) {
+    progreso(`Descargando ${k + 1} de ${lista.length}…`);
+    const a = el('a'); a.href = URL.createObjectURL(new Blob([it.bytes], { type: 'application/pdf' })); a.download = limpio(it.nombre);
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+    await new Promise(r => setTimeout(r, 350));
+  }
+  return `${lista.length} archivos (en Descargas)`;
 }
 $('#btnGuardar').onclick = guardarPDF;
 
@@ -1669,14 +1912,23 @@ async function cambiarPaginas(fn, mensaje, irA) {
   try {
     terminarEdicion();
     const doc = await PDFDocument.load(S.bytes, { ignoreEncryption: true });
-    const mapa = await fn(doc);
-    if (!mapa) return;
+    const r = await fn(doc);
+    if (!r) return;
+    const mapa = r.mapa || r, n = doc.getPageCount();
     const nuevos = new Uint8Array(await doc.save());
-    const antes = { doc: true, bytes: S.bytes, objs: foto() };
+    const antes = estadoDoc();
     const objs = foto().filter(o => mapa(o.page) != null).map(o => ({ ...o, page: mapa(o.page) }));
-    if (await recargarDoc(nuevos, objs, irA)) {
+    // de qué archivo es cada página (las páginas nuevas pasan a ser de la parte que tienen antes)
+    let origen = r.origen;
+    if (!origen) {
+      origen = Array(n).fill(null);
+      S.origen.forEach((v, i) => { const j = mapa(i); if (j != null && j < n) origen[j] = v; });
+      const primero = origen.find(v => v != null) ?? 0;
+      for (let j = 0; j < n; j++) if (origen[j] == null) origen[j] = j ? origen[j - 1] : primero;
+    }
+    if (await recargarDoc(nuevos, objs, irA, { origen, partes: r.partes || S.partes })) {
       S.hist.push(antes); S.fut = []; marcarCambio();
-      aviso(mensaje + '  (↶ Deshacer lo revierte)', 3500);
+      aviso((typeof mensaje === 'function' ? mensaje() : mensaje) + '  (↶ Deshacer lo revierte)', 4500);
       if ($('#dlgPaginas').open) pintarMiniaturas();
     }
   } catch (e) { console.error(e); aviso('No se pudo cambiar las páginas: ' + (e.message || e), 5000); }
@@ -1763,7 +2015,7 @@ $('#inOtroPdf').onchange = async e => {
   }
   const lugar = despues < 0 ? 'al principio' : despues >= S.paginas.length - 1 ? 'al final' : `después de la página ${despues + 1}`;
   await cambiarPaginas(async doc => {
-    const copias = await doc.copyPages(otro, idxs);
+    const copias = await copiarPaginas(doc, otro, idxs);
     copias.forEach((pg, k) => doc.insertPage(despues + 1 + k, pg));
     return i => i > despues ? i + copias.length : i;
   }, `${idxs.length} página${idxs.length === 1 ? '' : 's'} de «${f.name}» agregada${idxs.length === 1 ? '' : 's'} ${lugar}.`, despues + 1);
@@ -1817,10 +2069,270 @@ $('#pgBlancaFin').onclick = () => paginaEnBlanco(S.paginas.length - 1);
 $('#pgPdfFin').onclick = () => elegirOtroPdf(S.paginas.length - 1);
 $('#pgDeshacer').onclick = () => deshacer();
 
+/* ==========================================================
+   VARIOS DOCUMENTOS: PESTAÑAS Y GESTOR
+   Cada pestaña guarda solo sus bytes y sus ediciones; únicamente la activa
+   está cargada y dibujada, así se pueden tener muchísimos PDF abiertos.
+   ========================================================== */
+function nuevaPestana(info, pos = DOCS.length) {
+  const nombre = info.nombre || 'documento.pdf';
+  const t = { id: sigTab++, nombre, archivo: info.archivo || null, bytes: info.bytes, objs: [], hist: [], fut: [],
+    sinGuardar: !!info.sucio, sucio: !!info.sucio, fijo: !!info.fijo,
+    partes: info.partes || [{ nombre }], origen: info.origen || null, escala: null, scroll: 0, nPaginas: info.origen?.length || 0 };
+  DOCS.splice(pos, 0, t); return t;
+}
+// el estado del documento en pantalla vuelve a su pestaña
+function guardarEnTab() {
+  const t = activo; if (!t) return;
+  terminarEdicion(); salirSello();
+  Object.assign(t, { nombre: S.nombre, archivo: S.archivo, bytes: S.bytes, objs: foto(), hist: S.hist, fut: S.fut, sinGuardar: S.sinGuardar, sucio: S.sucio,
+    partes: S.partes, origen: S.origen, escala: S.escala, scroll: $('#visor').scrollTop, nPaginas: S.paginas.length });
+}
+async function activar(t) {
+  if (!t || !DOCS.includes(t)) return false;
+  if (t === activo) return true;
+  if (cambiando || ocupado) return false;
+  cambiando = true;
+  try {
+    const pdf = await cargarPdf(t.bytes);
+    if (!pdf) { DOCS.splice(DOCS.indexOf(t), 1); pintarPestanas(); return false; }
+    guardarEnTab();
+    if (pdf.numPages > 150) progreso(`Preparando ${pdf.numPages} páginas…`);
+    activo = t;
+    Object.assign(S, { nombre: t.nombre, archivo: t.archivo, hist: t.hist, fut: t.fut, sucio: t.sucio, partes: t.partes,
+      origen: t.origen?.length === pdf.numPages ? t.origen : Array(pdf.numPages).fill(0) });
+    await montar(t.bytes, pdf, t.objs);
+    S.sinGuardar = t.sinGuardar; t.nPaginas = pdf.numPages;
+    const z = localStorage.getItem('zoomPDF');
+    setEscala(t.escala || (z && z !== 'ancho' ? +z : z === 'ancho' ? anchoAjustado() : Math.min(1.6, Math.max(0.5, anchoAjustado()))), false);
+    $('#visor').scrollTop = t.scroll || 0;
+    actualizarBotones(); actualizarProps(); actualizarPagina(); pintarPestanas();
+    if (pdf.numPages > 150) aviso(`${pdf.numPages} páginas listas.`, 1500);
+    return true;
+  } finally { cambiando = false; }
+}
+async function activarAlguna(pref) {
+  for (const t of [pref, ...DOCS]) if (t && await activar(t)) return true;
+  if (!DOCS.length || !activo) vaciar();
+  return false;
+}
+// sin documentos: vuelve la pantalla de inicio
+function vaciar() {
+  terminarEdicion(); salirSello();
+  activo = null; observador.disconnect(); S.pdf?.destroy();
+  Object.assign(S, { pdf: null, bytes: null, paginas: [], objs: [], hist: [], fut: [], sel: null, editando: null, sinGuardar: false, sucio: false, partes: [], origen: [] });
+  $('#paginas').innerHTML = ''; $('#vacio').style.display = ''; $('#btnGuardar').disabled = true;
+  actualizarBotones(); actualizarProps(); actualizarPagina(); pintarPestanas();
+}
+
+const nPartesDe = t => new Set(t === activo ? S.origen : (t.origen || [0])).size;
+const sinGuardarDe = t => t === activo ? S.sinGuardar : t.sinGuardar;
+let arrTab = null;
+function elTab(t) {
+  const d = el('div', 'tab' + (t === activo ? ' activa' : '') + (sinGuardarDe(t) ? ' sucia' : ''));
+  d.dataset.id = t.id;
+  const np = nPartesDe(t);
+  d.title = t.nombre + (np > 1 ? ` — ${np} PDF unidos` : '') + (sinGuardarDe(t) ? ' — sin guardar' : '') + '\nDoble clic: cambiar el nombre · Arrastrar: cambiar el orden';
+  if (np > 1) d.append(el('span', '', '📚'));
+  d.append(el('span', 'n', t.nombre.replace(/\.pdf$/i, '')), el('span', 'punto', '●'));
+  const x = el('button', 'cerrar', '×'); x.title = 'Cerrar';
+  x.onclick = ev => { ev.stopPropagation(); cerrarPestanas([t]); };
+  d.append(x);
+  d.onclick = () => activar(t);
+  d.onauxclick = ev => { if (ev.button === 1) { ev.preventDefault(); cerrarPestanas([t]); } };
+  d.onmousedown = ev => { if (ev.button === 1) ev.preventDefault(); };
+  d.ondblclick = ev => { if (!ev.target.closest('.cerrar')) renombrar(t); };
+  // arrastrar para reordenar (el orden se usa al unir y al guardar todo en uno)
+  d.draggable = true;
+  d.ondragstart = ev => { arrTab = t; ev.dataTransfer.setData('text/pestana', String(t.id)); ev.dataTransfer.effectAllowed = 'move'; };
+  d.ondragend = () => { arrTab = null; document.querySelectorAll('.tab.sobre').forEach(e => e.classList.remove('sobre')); };
+  d.ondragover = ev => { if (arrTab && arrTab !== t) { ev.preventDefault(); d.classList.add('sobre'); } };
+  d.ondragleave = () => d.classList.remove('sobre');
+  d.ondrop = ev => {
+    if (!arrTab) return; ev.preventDefault(); ev.stopPropagation();
+    const desde = DOCS.indexOf(arrTab); DOCS.splice(desde, 1);
+    DOCS.splice(DOCS.indexOf(t) + (desde <= DOCS.indexOf(t) ? 1 : 0), 0, arrTab);
+    arrTab = null; pintarPestanas();
+  };
+  return d;
+}
+function pintarPestanas() {
+  $('#pestanas').hidden = !DOCS.length;
+  const cont = $('#tabsLista'); cont.innerHTML = '';
+  const frag = document.createDocumentFragment(); DOCS.forEach(t => frag.append(elTab(t))); cont.append(frag);
+  $('#btnDocs').textContent = `🗂 Documentos (${DOCS.length})`;
+  cont.querySelector('.activa')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  if ($('#dlgDocs').open) pintarDocs();
+}
+// solo redibuja la pestaña activa (al editar no hace falta rehacer cientos de pestañas)
+function refrescarTab() {
+  if (!activo) return;
+  activo.sinGuardar = S.sinGuardar;
+  const v = document.querySelector(`.tab[data-id="${activo.id}"]`);
+  if (v) v.replaceWith(elTab(activo));
+}
+// la rueda del mouse mueve las pestañas hacia el lado
+$('#tabsLista').addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+
+async function renombrar(t) {
+  const r = await pedirTexto('✏️ Nombre del documento', 'Es el nombre con que se guardará.', t.nombre.replace(/\.pdf$/i, ''), 'Cambiar');
+  if (!r?.trim()) return;
+  t.nombre = r.trim().replace(/\.pdf$/i, '') + '.pdf'; t.fijo = true;
+  if (t === activo) S.nombre = t.nombre;
+  pintarPestanas(); actualizarPagina();
+}
+async function cerrarPestanas(lista) {
+  lista = lista.filter(t => DOCS.includes(t));
+  if (!lista.length || trabajando) return false;
+  if (activo) { terminarEdicion(); activo.sinGuardar = S.sinGuardar; }
+  const sucias = lista.filter(t => t.sinGuardar);
+  if (sucias.length) {
+    const txt = sucias.length === 1 ? `«${sucias[0].nombre}» tiene cambios sin guardar. Si lo cierras, se pierden.` : `${sucias.length} documentos tienen cambios sin guardar. Si los cierras, se pierden.`;
+    if ((await preguntar('¿Cerrar sin guardar?', txt, [['Cancelar', false], ['Cerrar sin guardar', true, 'peligro']])) !== true) return false;
+  }
+  let sig = null;
+  if (lista.includes(activo)) {
+    const i0 = DOCS.indexOf(activo);
+    sig = DOCS.slice(i0 + 1).find(t => !lista.includes(t)) || DOCS.slice(0, i0).reverse().find(t => !lista.includes(t));
+    salirSello(); activo = null;
+  }
+  for (const t of lista) DOCS.splice(DOCS.indexOf(t), 1);
+  if (!activo) { if (sig) await activarAlguna(sig); else vaciar(); }
+  else pintarPestanas();
+  return true;
+}
+
+// el PDF final de una pestaña, con sus ediciones aplicadas (si tiene ediciones, se abre un momento)
+async function bytesFinales(t) {
+  if (t === activo) return S.objs.length ? generarPDF() : S.bytes;
+  if (!t.objs.length) return t.bytes;
+  if (!(await activar(t))) throw new Error(`no se pudo abrir «${t.nombre}»`);
+  return generarPDF();
+}
+const datosDe = t => t === activo ? { partes: S.partes, origen: S.origen } : { partes: t.partes, origen: t.origen };
+// ejecuta una acción larga sin que se crucen otras
+const tarea = fn => async () => {
+  if (trabajando || cambiando || ocupado) { aviso('Espera a que termine lo anterior…'); return; }
+  trabajando = true;
+  try { await fn(); } catch (e) { console.error(e); aviso('Algo falló: ' + (e.message || e), 6000); }
+  finally { trabajando = false; pintarPestanas(); }
+};
+const marcarGuardadas = lista => { for (const t of lista) { t.sinGuardar = false; t.sucio = false; if (t === activo) { S.sinGuardar = false; S.sucio = false; } } };
+
+async function unirPestanas(lista) {
+  const items = [];
+  for (const [k, t] of lista.entries()) {
+    progreso(`Preparando ${k + 1} de ${lista.length}…`);
+    items.push({ t, nombre: t.nombre, bytes: await bytesFinales(t), ...datosDe(t), sucio: sinGuardarDe(t) });
+  }
+  const r = await unirDocs(items, (k, n) => progreso(`Uniendo ${k + 1} de ${n}…`));
+  const quitar = items.filter(i => !r.omitidos.includes(i)).map(i => i.t);
+  if (!quitar.length) { aviso('No se pudo unir: los PDF están protegidos con contraseña.', 5000); return; }
+  const nuevo = nuevaPestana({ nombre: `${quitar.length} PDF unidos`, bytes: r.bytes, partes: r.partes, origen: r.origen, fijo: true,
+    sucio: items.some(i => i.sucio && quitar.includes(i.t)) }, DOCS.indexOf(quitar[0]));
+  if (quitar.includes(activo)) { salirSello(); activo = null; }
+  for (const t of quitar) DOCS.splice(DOCS.indexOf(t), 1);
+  marcados.clear();
+  $('#dlgDocs').close();
+  trabajando = false; await activar(nuevo);
+  aviso(`✅ ${quitar.length} PDF unidos en uno (${r.origen.length} páginas). Al guardar eliges: entero o por separado.` + (r.omitidos.length ? ` ${r.omitidos.length} protegido(s) quedaron aparte.` : ''), 6000);
+}
+async function separarPestana(t) {
+  const bytes = await bytesFinales(t), { partes, origen } = datosDe(t), sucio = sinGuardarDe(t);
+  const trozos = await dividir(bytes, partes, origen);
+  const pos = DOCS.indexOf(t);
+  const nuevas = trozos.map((x, k) => nuevaPestana({ nombre: x.nombre, bytes: x.bytes, sucio }, pos + 1 + k));
+  if (t === activo) { salirSello(); activo = null; }
+  DOCS.splice(DOCS.indexOf(t), 1); marcados.delete(t);
+  trabajando = false; await activarAlguna(nuevas[0]);
+  aviso(`✂️ Separado en ${nuevas.length} pestañas.`, 4000);
+}
+async function guardarCadaUno(lista) {
+  const volver = activo, out = [];
+  for (const [k, t] of lista.entries()) {
+    progreso(`Preparando ${k + 1} de ${lista.length}…`);
+    out.push({ nombre: nombreSalida(t.nombre, t.fijo), bytes: await bytesFinales(t) });
+  }
+  if (volver && activo !== volver) await activar(volver);
+  const res = await guardarVarios(out);
+  if (res) { marcarGuardadas(lista); aviso('✅ Guardado: ' + res, 5000); }
+}
+async function guardarEnUno(lista) {
+  const volver = activo, items = [];
+  for (const [k, t] of lista.entries()) {
+    progreso(`Preparando ${k + 1} de ${lista.length}…`);
+    items.push({ nombre: t.nombre, bytes: await bytesFinales(t) });
+  }
+  if (volver && activo !== volver) await activar(volver);
+  const r = await unirDocs(items, (k, n) => progreso(`Uniendo ${k + 1} de ${n}…`));
+  if (!r.origen.length) { aviso('No se pudo unir: los PDF están protegidos con contraseña.', 5000); return; }
+  const res = await entregar(r.bytes, `${items.length - r.omitidos.length} PDF unidos.pdf`);
+  if (res) {
+    marcarGuardadas(lista.filter(t => !r.omitidos.some(o => o.nombre === t.nombre)));
+    aviso('✅ Guardado: ' + res + (r.omitidos.length ? ` (${r.omitidos.length} protegido(s) no se pudieron incluir)` : ''), 5000);
+  }
+}
+
+/* ----- ventana «Documentos» ----- */
+const marcados = new Set();
+const marcadosEnOrden = () => DOCS.filter(t => marcados.has(t));
+function pintarDocs() {
+  for (const t of [...marcados]) if (!DOCS.includes(t)) marcados.delete(t);
+  const q = $('#docsBuscar').value.trim().toLowerCase();
+  const cont = $('#docsLista'); cont.innerHTML = '';
+  const vis = DOCS.filter(t => !q || t.nombre.toLowerCase().includes(q));
+  const frag = document.createDocumentFragment();
+  for (const t of vis) {
+    const i = DOCS.indexOf(t), f = el('div', 'doc-fila' + (t === activo ? ' activa' : ''));
+    const chk = el('input'); chk.type = 'checkbox'; chk.checked = marcados.has(t);
+    chk.onchange = () => { chk.checked ? marcados.add(t) : marcados.delete(t); estadoDocs(); };
+    const n = el('span', 'nom', t.nombre); n.title = 'Ver este documento';
+    n.onclick = async () => { $('#dlgDocs').close(); await activar(t); };
+    const np = nPartesDe(t), pags = t === activo ? S.paginas.length : t.nPaginas;
+    const meta = el('span', 'meta', [np > 1 ? `📚 ${np} PDF` : '', pags ? `${pags} pág.` : '', sinGuardarDe(t) ? '● sin guardar' : ''].filter(Boolean).join(' · '));
+    const mini = (txt, title, fn, dis) => { const b = el('button', 'mini', txt); b.title = title; b.disabled = !!dis; b.onclick = fn; return b; };
+    f.append(chk, n, meta,
+      mini('▲', 'Subir', () => moverDoc(t, -1), i === 0),
+      mini('▼', 'Bajar', () => moverDoc(t, 1), i === DOCS.length - 1));
+    if (np > 1) f.append(mini('✂️', 'Separar: una pestaña por cada PDF', tarea(() => separarPestana(t))));
+    f.append(mini('×', 'Cerrar', () => cerrarPestanas([t])));
+    frag.append(f);
+  }
+  cont.append(frag);
+  if (!vis.length) cont.append(el('div', 'vacia', q ? 'Nada coincide con la búsqueda.' : 'No hay documentos abiertos.'));
+  estadoDocs();
+}
+function estadoDocs() {
+  const q = $('#docsBuscar').value.trim().toLowerCase(), vis = DOCS.filter(t => !q || t.nombre.toLowerCase().includes(q));
+  $('#docsTodos').checked = vis.length > 0 && vis.every(t => marcados.has(t));
+  const n = marcados.size;
+  $('#docsInfo').textContent = n ? `${n} marcado${n === 1 ? '' : 's'}. Se usan en el orden de la lista (cámbialo con ▲ ▼ o arrastrando las pestañas).` : 'Marca los documentos con los que quieres trabajar.';
+  $('#docsUnir').disabled = n < 2; $('#docsUnir').textContent = '📚 Unir' + (n > 1 ? ` (${n})` : '');
+  $('#docsGuardarSep').disabled = n < 1; $('#docsGuardarSep').textContent = '💾 Guardar cada uno' + (n ? ` (${n})` : '');
+  $('#docsGuardarUno').disabled = n < 2;
+  $('#docsCerrar').disabled = n < 1; $('#docsCerrar').textContent = '✖ Cerrar' + (n ? ` (${n})` : '');
+}
+function moverDoc(t, d) {
+  const i = DOCS.indexOf(t), j = i + d; if (j < 0 || j >= DOCS.length) return;
+  [DOCS[i], DOCS[j]] = [DOCS[j], DOCS[i]]; pintarPestanas();
+}
+$('#btnDocs').onclick = () => { if (activo) activo.sinGuardar = S.sinGuardar; $('#docsBuscar').value = ''; $('#dlgDocs').showModal(); pintarDocs(); };
+$('#docsListo').onclick = () => $('#dlgDocs').close();
+$('#docsBuscar').oninput = pintarDocs;
+$('#docsTodos').onchange = e => {
+  const q = $('#docsBuscar').value.trim().toLowerCase();
+  DOCS.filter(t => !q || t.nombre.toLowerCase().includes(q)).forEach(t => e.target.checked ? marcados.add(t) : marcados.delete(t));
+  pintarDocs();
+};
+$('#docsUnir').onclick = tarea(() => unirPestanas(marcadosEnOrden()));
+$('#docsGuardarSep').onclick = tarea(() => guardarCadaUno(marcadosEnOrden()));
+$('#docsGuardarUno').onclick = tarea(() => guardarEnUno(marcadosEnOrden()));
+$('#docsCerrar').onclick = async () => { if (await cerrarPestanas(marcadosEnOrden())) marcados.clear(); pintarDocs(); };
+
 /* ---------- inicio ---------- */
 setHerramienta('mover');
 iniciarFirmas();
-window.app = { S, abrirBytes, generarPDF, colocarFirma, editarOriginal, entrarSello, terminarEdicion };
+window.app = { S, DOCS, abrirBytes, abrirArchivos, activar, generarPDF, colocarFirma, editarOriginal, entrarSello, terminarEdicion, unirDocs, dividir };
 </script>
 </body>
 </html>
