@@ -31,6 +31,9 @@ Editor de PDF que funciona en el navegador (un solo archivo `index.html`). El PD
   - «↔ Ancho de la página» las ajusta al ancho de la hoja.
   - Las fotos grandes del celular se achican solas para que el PDF no quede pesado.
 - **⚙️ Avanzado (páginas)**: muestra todas las páginas en miniatura.
+  - **Cambiar el orden**: arrastra las miniaturas a su nuevo lugar, o usa ◀ ▶ en cada página. «Mover a…» la lleva a un lugar exacto (útil en PDF largos).
+    - Si marcas varias páginas, se mueven juntas: arrastrando una de ellas o con «↔ Mover las marcadas a…».
+    - Lo que agregaste (textos, firmas, tablas) y los campos de formulario viajan con su página.
   - Cada página tiene «🗑 Borrar esta página», «📄 En blanco después» y «📑 Otro PDF después».
   - Marca varias páginas y pulsa «Borrar las marcadas» para quitarlas de una vez.
   - «Página en blanco al final» y «Agregar otro PDF al final». Puedes elegir qué páginas del otro PDF: `1-3, 5` o `todas`.
