@@ -536,6 +536,32 @@ async function abrirArchivos(items) {
   finally { trabajando = false; }
 }
 
+/* ----- reparar dibujos sin tipo -----
+   Algunos formularios (p. ej. HDI) traen la apariencia de sus campos sin /Subtype /Form.
+   Al aplanar el formulario (pdf-lib, form.flatten) esos dibujos pasan a ser XObject de la página
+   tal cual, y pdf.js los IGNORA: los datos del campo no se ven (Chrome y Acrobat sí los muestran).
+   Se corrige marcándolos como /Form. Devuelve cuántos arregló. */
+function repararXObjects(doc) {
+  let n = 0;
+  const T = PDFName.of('Type'), ST = PDFName.of('Subtype'), BB = PDFName.of('BBox'), PT = PDFName.of('PatternType'), SH = PDFName.of('ShadingType');
+  for (const [, obj] of doc.context.enumerateIndirectObjects()) {
+    const d = obj?.dict; // solo streams (los diccionarios sueltos no tienen .dict)
+    if (!(d instanceof PDFDict) || !d.has(BB) || d.has(ST) || d.has(PT) || d.has(SH)) continue;
+    const t = d.get(T); if (t && String(t) !== '/XObject') continue;
+    d.set(ST, PDFName.of('Form')); if (!t) d.set(T, PDFName.of('XObject')); n++;
+  }
+  return n;
+}
+const guardarDoc = async doc => { repararXObjects(doc); return new Uint8Array(await doc.save()); };
+// al abrir: si el PDF trae ese defecto, se usa una copia reparada (solo para mostrarlo bien; no cuenta como cambio)
+async function repararBytes(bytes) {
+  try {
+    const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    if (doc.isEncrypted || !repararXObjects(doc)) return bytes;
+    return new Uint8Array(await doc.save());
+  } catch (e) { console.warn('No se pudo revisar el PDF', e); return bytes; }
+}
+
 /* ----- unir y separar con pdf-lib ----- */
 async function cargarParaUnir(bytes) {
   try { const d = await PDFDocument.load(bytes, { ignoreEncryption: true }); return d.isEncrypted ? null : d; } catch { return null; }
@@ -589,7 +615,7 @@ async function unirDocs(lista, prog) {
     (await copiarPaginas(dest, src, src.getPageIndices())).forEach(pg => dest.addPage(pg));
     subO.forEach(v => origen.push(base + v));
   }
-  return { bytes: new Uint8Array(await dest.save()), partes, origen, omitidos };
+  return { bytes: await guardarDoc(dest), partes, origen, omitidos };
 }
 // el inverso: un PDF por cada parte, en el orden en que aparecen
 async function dividir(bytes, partes, origen) {
@@ -601,7 +627,7 @@ async function dividir(bytes, partes, origen) {
     progreso(`Separando ${out.length + 1} de ${grupos.size}…`); await respirar();
     const d = await PDFDocument.create();
     (await copiarPaginas(d, src, idxs)).forEach(pg => d.addPage(pg));
-    out.push({ nombre: partes[v]?.nombre || `parte ${out.length + 1}.pdf`, bytes: new Uint8Array(await d.save()) });
+    out.push({ nombre: partes[v]?.nombre || `parte ${out.length + 1}.pdf`, bytes: await guardarDoc(d) });
   }
   return out;
 }
@@ -679,24 +705,57 @@ async function recargarDoc(bytes, objs, irA, info) {
 
 /* ---------- pintar páginas (solo las visibles) ---------- */
 const observador = new IntersectionObserver(ents => {
-  for (const en of ents) { const p = S.paginas[+en.target.dataset.i]; if (!p) continue; p.visible = en.isIntersecting; if (p.visible) pintar(p); }
+  for (const en of ents) { const p = S.paginas[+en.target.dataset.i]; if (!p) continue; p.visible = en.isIntersecting; if (p.visible) { p.vista = ++relojVista; pintar(p); } }
 }, { root: $('#visor'), rootMargin: '800px 0px' });
 
-async function pintar(p) {
+// Memoria: cada página dibujada es una imagen grande. Si se guardaran todas, en un PDF largo
+// Chrome se queda sin memoria para lienzos y las páginas siguientes salen EN BLANCO.
+// Por eso hay un tope: se sueltan las páginas que se vieron hace más tiempo y no están en pantalla
+// (al volver a ellas se dibujan de nuevo). Y ninguna página pasa de MAX_PX píxeles.
+const TOPE_PX = 60e6;   // ~240 MB entre todas las páginas dibujadas
+const MAX_PX = 16e6, MAX_LADO = 8192;
+let relojVista = 0;
+function soltar(p) { p.canvas.width = p.canvas.height = 0; p.pintada = null; }
+function liberarMemoria(extra = 0) {
+  const dibujadas = S.paginas.filter(p => p.pintada && p.canvas.width);
+  let total = extra + dibujadas.reduce((s, p) => s + p.canvas.width * p.canvas.height, 0);
+  if (total <= TOPE_PX) return;
+  for (const p of dibujadas.filter(p => !p.visible && !p.pintando).sort((a, b) => (a.vista || 0) - (b.vista || 0))) {
+    total -= p.canvas.width * p.canvas.height; soltar(p);
+    if (total <= TOPE_PX) break;
+  }
+}
+async function pintar(p, intento = 0) {
   const esc = S.escala;
   if (p.pintada === esc || p.pintando) return;
   p.pintando = true;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  let dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  // páginas enormes o zoom muy alto: se baja la resolución para no pasar el límite del navegador
+  const w1 = p.vp1.width * esc, h1 = p.vp1.height * esc;
+  dpr = Math.min(dpr, Math.sqrt(MAX_PX / (w1 * h1)), MAX_LADO / w1, MAX_LADO / h1);
   const vp = p.page.getViewport({ scale: esc * dpr });
-  const tmp = el('canvas'); tmp.width = Math.floor(vp.width); tmp.height = Math.floor(vp.height);
+  const w = Math.max(1, Math.floor(vp.width)), h = Math.max(1, Math.floor(vp.height));
+  liberarMemoria(w * h);
+  const tmp = el('canvas'); tmp.width = w; tmp.height = h;
+  let ok = false;
   try {
+    const ctx = tmp.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('el navegador no dio un lienzo (memoria llena)');
     // ENABLE: los campos de formulario y anotaciones se pintan en el lienzo (si no, los valores no se ven)
-    await p.page.render({ canvasContext: tmp.getContext('2d', { willReadFrequently: true }), viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
-    // se intercambia el lienzo ya pintado para que no parpadee al hacer zoom
-    tmp.className = p.canvas.className; p.canvas.replaceWith(tmp); p.canvas = tmp;
-    p.pintada = esc; p.dpr = dpr;
-  } catch (e) { console.warn(e); }
+    await p.page.render({ canvasContext: ctx, viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
+    if (S.paginas[p.idx] === p) {
+      // se intercambia el lienzo ya pintado para que no parpadee al hacer zoom
+      tmp.className = p.canvas.className; p.canvas.replaceWith(tmp); p.canvas = tmp;
+      p.pintada = esc; p.dpr = dpr; ok = true;
+    }
+  } catch (e) { console.warn('Página ' + (p.idx + 1) + ' no se pudo dibujar', e); tmp.width = tmp.height = 0; }
   p.pintando = false;
+  if (S.paginas[p.idx] !== p) return; // el documento cambió mientras se dibujaba
+  if (!ok && intento < 2 && p.visible) {
+    // si falló, se suelta todo lo que no está a la vista y se reintenta
+    S.paginas.forEach(q => { if (q !== p && !q.visible && q.pintada) soltar(q); });
+    return pintar(p, intento + 1);
+  }
   if (!p.items) await cargarTextos(p);
   if (S.escala !== esc && p.visible) pintar(p);
 }
@@ -1331,7 +1390,7 @@ async function generarPDF() {
       pg.drawText(t, { ...ancla(p, o.x, o.y + BASE[o.fuente] * o.size + n * 1.2 * o.size), size: o.size, font: f, color: aRgb(o.color) });
     });
   }
-  return doc.save();
+  return guardarDoc(doc);
 }
 async function aPng(url) {
   if (/^data:image\/png/i.test(url)) return url;
@@ -1921,7 +1980,7 @@ async function cambiarPaginas(fn, mensaje, irA) {
     const r = await fn(doc);
     if (!r) return;
     const mapa = r.mapa || r, n = doc.getPageCount();
-    const nuevos = new Uint8Array(await doc.save());
+    const nuevos = await guardarDoc(doc);
     const antes = estadoDoc();
     const objs = foto().filter(o => mapa(o.page) != null).map(o => ({ ...o, page: mapa(o.page) }));
     // de qué archivo es cada página (las páginas nuevas pasan a ser de la parte que tienen antes)
@@ -2162,6 +2221,7 @@ async function activar(t) {
   if (cambiando || ocupado) return false;
   cambiando = true;
   try {
+    if (!t.revisado) { t.bytes = await repararBytes(t.bytes); t.revisado = true; }
     const pdf = await cargarPdf(t.bytes);
     if (!pdf) { DOCS.splice(DOCS.indexOf(t), 1); pintarPestanas(); return false; }
     guardarEnTab();
